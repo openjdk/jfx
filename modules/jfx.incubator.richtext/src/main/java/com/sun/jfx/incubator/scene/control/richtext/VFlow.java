@@ -252,6 +252,10 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         }
     }
 
+    public RichTextArea getRichTextArea() {
+        return control;
+    }
+
     public Pane getContentPane() {
         return content;
     }
