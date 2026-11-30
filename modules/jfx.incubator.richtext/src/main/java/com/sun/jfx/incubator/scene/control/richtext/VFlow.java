@@ -1341,13 +1341,12 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     private TextCell prepareCell(int modelIndex, double maxWidth, double defaultInterval) {
         TextCell cell = cellCache.get(modelIndex);
         if (cell == null) {
-            RichParagraph rp;
+            RichParagraph rp = control.getModel().getParagraph(modelIndex);
             FoldRange fold;
             if ((foldController != null) && (fold = foldController.getCollapsedRange(modelIndex)) != null) {
-                rp = fold.getPlaceholder();
+                rp = new FoldParagraph(rp, fold);
             } else {
                 fold = null;
-                rp = control.getModel().getParagraph(modelIndex);
             }
             cell = createTextCell(modelIndex, rp, defaultInterval, fold);
             cellCache.add(cell.getIndex(), cell);
@@ -1438,7 +1437,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             TextCell cell = prepareCell(index, maxWidth, defaultInterval);
             FoldRange fold = cell.getFoldRange();
             if(fold != null) {
-                index = fold.getEnd();
+                index = fold.end();
             }
 
             double h = cell.prefHeight(availableWidth) + getLineSpacing(cell.getContent());
@@ -1558,7 +1557,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             TextCell cell = prepareCell(index, maxWidth, defaultInterval);
             FoldRange fold = cell.getFoldRange();
             if(fold != null) {
-                index = fold.getStart();
+                index = fold.start();
             }
 
             double h = cell.prefHeight(availableWidth) + getLineSpacing(cell.getContent());

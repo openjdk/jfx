@@ -36,7 +36,6 @@ import java.util.ArrayList;
 import java.util.List;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.FoldRange;
-import jfx.incubator.scene.control.richtext.model.RichParagraph;
 
 /**
  * CodeTextModel which provides a naive code folding based on curly braces.
@@ -126,13 +125,6 @@ public class FoldingCodeTextModel extends CodeTextModel {
     }
 
     private FoldRange toFoldRange(Fold f) {
-        int start = f.start;
-        int end = f.end;
-        return new FoldRange(start, end) {
-            @Override
-            public RichParagraph getPlaceholder() {
-                return RichParagraph.builder().addSegment("<" + (start + 1) + ".." + (end + 1) + ">").build();
-            }
-        };
+        return new FoldRange(f.start, f.end);
     }
 }

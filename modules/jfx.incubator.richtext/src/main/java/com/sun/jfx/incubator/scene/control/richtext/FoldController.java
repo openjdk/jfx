@@ -117,7 +117,7 @@ public class FoldController implements StyledTextModel.Listener {
         // update visible toggles
         int n = 0;
         for (FoldRange f: fs) {
-            TextCell c = arrangement.getCell(f.getStart());
+            TextCell c = arrangement.getCell(f.start());
             if(c == null) {
                 // can be inside a folded range already
                 continue;
@@ -169,7 +169,7 @@ public class FoldController implements StyledTextModel.Listener {
     }
 
     private void handleToggle(Node n, FoldRange f) {
-        boolean folded = (getCollapsedRange(f.getStart()) != null);
+        boolean folded = (getCollapsedRange(f.start()) != null);
         if (folded) {
             // expand
             collapsed.remove(f);

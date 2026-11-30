@@ -28,44 +28,11 @@ package jfx.incubator.scene.control.richtext.model;
 /**
  * Describes the range of paragraphs in the model which can be collapsed (folded) in the view.
  *
+ * @param start the start paragraph index
+ * @param end the end paragraph index (TODO inclusive?)
  * @since 999 TODO
  */
-public abstract class FoldRange {
-    private final int start;
-    private final int end; // TODO inclusive? exclusive?
-
-    /**
-     * Constructor.
-     * @param start the start paragraph index
-     * @param end the end paragraph index (TODO inclusive?)
-     */
-    public FoldRange(int start, int end) {
-        this.start = start;
-        this.end = end;
-    }
-
-    /**
-     * Provides the content to be displayed in place of the folded range.
-     * @return the placeholder paragraph, cannot be null
-     */
-    public abstract RichParagraph getPlaceholder();
-
-    /**
-     * Fold range start paragraph index.
-     * @return the start index
-     */
-    public final int getStart() {
-        return start;
-    }
-
-    /**
-     * Fold range end paragraph index.
-     * TODO last index of the folded range?
-     * @return the end index
-     */
-    public final int getEnd() {
-        return end;
-    }
+public record FoldRange(int start, int end) {
 
     /**
      * Returns true if the specified paragraph index is within this range.
