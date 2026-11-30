@@ -213,6 +213,15 @@ GdkVisual* WindowContext::find_best_visual() {
         fflush(stderr);
     }
 
+    if (frame_type == EXTENDED
+            && !gdk_visual_is_rgba(prismVisual)
+            && gdk_screen_is_composited(gdk_screen_get_default())) {
+        GdkVisual *rgbaVisual = gdk_screen_get_rgba_visual(gdk_screen_get_default());
+        if (rgbaVisual) {
+            return rgbaVisual;
+        }
+    }
+
     if (prismVisual != nullptr) {
         return prismVisual;
     }
@@ -243,7 +252,10 @@ void WindowContext::process_realize() {
         request_frame_extents();
     }
 
-    if (frame_type != TRANSPARENT) {
+    if (frame_type == EXTENDED && has_alpha_channel()) {
+        // GDK doesn't support translucent backgrounds on X11
+        XSetWindowBackground(GDK_WINDOW_XDISPLAY(gdk_window), GDK_WINDOW_XID(gdk_window), 0);
+    } else if (frame_type != TRANSPARENT) {
         gdk_window_set_background_rgba(gdk_window, &background_color);
     }
 
@@ -835,7 +847,7 @@ void WindowContext::set_cursor_override(GdkCursor* cursor) {
 void WindowContext::set_background(float r, float g, float b) {
     background_color = {r, g, b, 1.0};
 
-    if (mapped && GDK_IS_WINDOW(gdk_window)) {
+    if (mapped && GDK_IS_WINDOW(gdk_window) && !(frame_type == EXTENDED && has_alpha_channel())) {
         gdk_window_set_background_rgba(gdk_window, &background_color);
     }
 }
@@ -1312,6 +1324,11 @@ bool WindowContext::is_iconified() {
 bool WindowContext::is_floating() {
     return GDK_IS_WINDOW(gdk_window)
             && is_state_floating(gdk_window_get_state(gdk_window));
+}
+
+bool WindowContext::has_alpha_channel() {
+    return gdk_screen_is_composited(gdk_screen_get_default())
+            && gdk_visual_is_rgba(gtk_widget_get_visual(gtk_widget));
 }
 
 void WindowContext::set_visible(bool visible) {

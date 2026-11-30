@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2022, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -44,6 +44,7 @@ class SceneState extends PresentableState {
     private Color clearColor;
     private Paint currentPaint;
     private NGCamera camera;
+    private float windowCornerRadius;
 
     /**
      * Create the View State
@@ -102,6 +103,7 @@ class SceneState extends PresentableState {
         currentPaint = scene.getCurrentPaint();
 
         super.update();
+        windowCornerRadius = window != null ? window.getCornerRadius() : 0;
         camera = scene.getCamera();
         //Use the camera width and height so that we are consistent
         //with what was used to calculate the Projection Matrix at
@@ -138,5 +140,9 @@ class SceneState extends PresentableState {
 
     NGCamera getCamera() {
         return camera;
+    }
+
+    float getWindowCornerRadius() {
+        return windowCornerRadius;
     }
 }

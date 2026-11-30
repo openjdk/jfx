@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2011, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2011, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 import com.sun.javafx.geom.DirtyRegionContainer;
 import com.sun.javafx.geom.DirtyRegionPool;
+import com.sun.javafx.geom.Path2D;
 import com.sun.javafx.geom.RectBounds;
 import com.sun.javafx.geom.Rectangle;
 import com.sun.javafx.geom.transform.Affine3D;
@@ -39,6 +40,7 @@ import com.sun.javafx.sg.prism.NGCamera;
 import com.sun.javafx.sg.prism.NGNode;
 import com.sun.javafx.sg.prism.NGPerspectiveCamera;
 import com.sun.javafx.sg.prism.NodePath;
+import com.sun.prism.CompositeMode;
 import com.sun.prism.Graphics;
 import com.sun.prism.GraphicsResource;
 import com.sun.prism.Image;
@@ -49,6 +51,7 @@ import com.sun.prism.Texture;
 import com.sun.prism.impl.PrismSettings;
 import com.sun.prism.paint.Color;
 import com.sun.prism.paint.Paint;
+import com.sun.prism.ps.ShaderGraphics;
 import com.sun.javafx.logging.PulseLogger;
 import static com.sun.javafx.logging.PulseLogger.PULSE_LOGGING_ENABLED;
 
@@ -72,6 +75,8 @@ abstract class ViewPainter implements Runnable {
      */
     protected static final ReentrantLock renderLock = new ReentrantLock();
 
+    private static final float CIRCLE_CONTROL_POINT = 0.5522848f;
+
     // Pen dimensions. Pen width and height are checked on every repaint
     // to match its scene width/height. If any difference is found, the
     // pen surface (Presentable or RTTexture) is recreated.
@@ -88,6 +93,9 @@ abstract class ViewPainter implements Runnable {
 
     private int width;
     private int height;
+
+    private float cornerRadius;
+    private final Path2D cornerPath = new Path2D();
 
     /**
      * root is the root node of the scene. overlayRoot is the root node of any
@@ -181,11 +189,14 @@ abstract class ViewPainter implements Runnable {
 
         // Initialize renderEverything based on various conditions that will cause us to render
         // the entire scene every time.
+        final float windowCornerRadius = sceneState.getWindowCornerRadius();
         boolean renderEverything = overlayRoot != null ||
                 freshBackBuffer ||
+                windowCornerRadius != cornerRadius ||
                 sceneState.getScene().isEntireSceneDirty() ||
                 sceneState.getScene().getDepthBuffer() ||
                 !PrismSettings.dirtyOptsEnabled;
+        cornerRadius = windowCornerRadius;
         // We are going to draw dirty opt boxes either if we're supposed to show the dirty
         // regions, or if we're supposed to show the overdraw boxes.
         final boolean showDirtyOpts = PrismSettings.showDirtyRegions || PrismSettings.showOverdraw;
@@ -479,5 +490,37 @@ abstract class ViewPainter implements Runnable {
         g.setCamera(sceneState.getCamera());
         g.setRenderRoot(renderRootPath);
         root.render(g);
+
+        if (cornerRadius > 0 && g instanceof ShaderGraphics) {
+            clearWindowCorners(g);
+        }
+    }
+
+    private void clearWindowCorners(Graphics g) {
+        CompositeMode compositeMode = g.getCompositeMode();
+        boolean antialiasedShape = g.isAntialiasedShape();
+        boolean depthTest = g.isDepthTest();
+        g.setCompositeMode(CompositeMode.DST_OUT);
+        g.setAntialiasedShape(true);
+        g.setDepthTest(false);
+        g.setPaint(Color.BLACK);
+        clearWindowCorner(g, 0, 0, cornerRadius, cornerRadius);
+        clearWindowCorner(g, width, 0, -cornerRadius, cornerRadius);
+        clearWindowCorner(g, 0, height, cornerRadius, -cornerRadius);
+        clearWindowCorner(g, width, height, -cornerRadius, -cornerRadius);
+        g.setDepthTest(depthTest);
+        g.setAntialiasedShape(antialiasedShape);
+        g.setCompositeMode(compositeMode);
+    }
+
+    private void clearWindowCorner(Graphics g, float x, float y, float dx, float dy) {
+        float cx = dx * (1 - CIRCLE_CONTROL_POINT);
+        float cy = dy * (1 - CIRCLE_CONTROL_POINT);
+        cornerPath.reset();
+        cornerPath.moveTo(x, y);
+        cornerPath.lineTo(x + dx, y);
+        cornerPath.curveTo(x + cx, y, x, y + cy, x, y + dy);
+        cornerPath.closePath();
+        g.fill(cornerPath);
     }
 }

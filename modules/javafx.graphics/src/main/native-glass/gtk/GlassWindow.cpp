@@ -527,6 +527,21 @@ JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_gtk_GtkWindow_isVisible
     return ctx->is_visible() ? JNI_TRUE : JNI_FALSE;
 }
 
+/*
+ * Class:     com_sun_glass_ui_gtk_GtkWindow
+ * Method:    _hasAlphaChannel
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1hasAlphaChannel
+    (JNIEnv * env, jobject obj, jlong ptr)
+{
+    (void)env;
+    (void)obj;
+
+    WindowContext* ctx = JLONG_TO_WINDOW_CTX(ptr);
+    return ctx->has_alpha_channel() ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jlong JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1getNativeWindowImpl
     (JNIEnv * env, jobject obj, jlong ptr)
 {

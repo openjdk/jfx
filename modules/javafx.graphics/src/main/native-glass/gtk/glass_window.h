@@ -387,6 +387,7 @@ public:
     bool is_maximized();
     bool is_fullscreen();
     bool is_floating();
+    bool has_alpha_channel();
     bool set_view(jobject);
     bool grab_focus();
     void ungrab_focus();

@@ -36,8 +36,11 @@ import java.lang.annotation.Native;
 
 class GtkWindow extends Window {
 
+    private final boolean hasAlphaChannel;
+
     public GtkWindow(Window owner, Screen screen, int styleMask) {
         super(owner, screen, styleMask);
+        hasAlphaChannel = _hasAlphaChannel(super.getRawHandle());
 
         if (isExtendedWindow()) {
             headerButtonHeightProperty().subscribe(this::onPrefHeaderButtonHeightChanged);
@@ -120,6 +123,8 @@ class GtkWindow extends Window {
     private native void _showSystemMenu(long ptr, int x, int y);
 
     private native boolean isVisible(long ptr);
+
+    private native boolean _hasAlphaChannel(long ptr);
 
     @Override
     protected boolean _setVisible(long ptr, boolean visible) {
@@ -245,6 +250,15 @@ class GtkWindow extends Window {
         overlay.buttonPrefHeightProperty().bind(headerButtonHeightProperty());
         overlay.buttonDarkStyleProperty().bind(headerButtonDarkStyleProperty());
         return overlay;
+    }
+
+    @Override
+    public float getCornerRadius() {
+        if (!isExtendedWindow() || !hasAlphaChannel || isMaximized() || view == null || view.isInFullscreen()) {
+            return 0;
+        }
+
+        return PlatformThemeObserver.getInstance().getTheme().getCornerRadius();
     }
 
     @Native private static final int HT_UNSPECIFIED = 0;

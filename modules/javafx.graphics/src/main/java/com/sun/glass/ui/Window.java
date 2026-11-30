@@ -778,6 +778,10 @@ public abstract class Window {
         return (this.styleMask & Window.TRANSPARENT) != 0;
     }
 
+    public float getCornerRadius() {
+        return 0;
+    }
+
     public boolean isFocused() {
         Application.checkEventThread();
         return this.isFocused;
