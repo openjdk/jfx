@@ -26,21 +26,23 @@
 package com.sun.jfx.incubator.scene.control.richtext;
 
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
 import jfx.incubator.scene.control.richtext.model.FoldRange;
 
-/// A `Pane` with the nested decoration `Pane` which represents the code folding toggle.
-public class FoldToggle extends Pane {
+/// Provides the outer mouse target and the collapsed/expanded decoration of the code folding toggle.
+public class FoldToggle extends StackPane {
 
     private FoldRange range;
 
     public FoldToggle() {
+        getStyleClass().add("fold-toggle-outer");
+        setManaged(false);
+
         Pane t = new Pane();
         t.setMouseTransparent(true);
+        t.setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
         t.getStyleClass().add("fold-toggle");
-
         getChildren().addAll(t);
-        setMaxHeight(Double.MAX_VALUE);
-        getStyleClass().add("fold-toggle-outer");
     }
 
     public void setRange(FoldRange r) {
