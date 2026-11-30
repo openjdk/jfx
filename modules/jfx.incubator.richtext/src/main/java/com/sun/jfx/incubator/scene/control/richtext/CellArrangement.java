@@ -272,7 +272,7 @@ public class CellArrangement {
         for (int i = low; i < high; i++) {
             TextCell cell = getCell(i);
             if (cell == null) {
-                break;
+                continue;
             }
             int cmp = compare(cell, localY);
             if (cmp >= 0) {

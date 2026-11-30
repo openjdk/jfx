@@ -92,8 +92,8 @@ public class CodeAreaWindow extends Stage {
         StringBuilder sb = new StringBuilder();
 
         if (p != null) {
-            sb.append(" line=").append(p.index());
-            sb.append(" col=").append(p.offset());
+            sb.append(" line=").append(p.index() + 1);
+            sb.append(" col=").append(p.offset() + 1);
         }
 
         status.setText(sb.toString());

@@ -42,7 +42,8 @@ import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 /// Contains code folding logic and the visuals.
 public class FoldController implements StyledTextModel.Listener {
 
-    private static final PseudoClass COLLAPSED = PseudoClass.getPseudoClass("collapsed");
+    /// Pseudostyle indicates the "folded" state.
+    public static final PseudoClass COLLAPSED = PseudoClass.getPseudoClass("collapsed");
     private final VFlow vflow;
     private final Pane gutter;
     private CodeTextModel model;
@@ -116,26 +117,27 @@ public class FoldController implements StyledTextModel.Listener {
 
         // update visible toggles
         int n = 0;
-        for (FoldRange f: fs) {
+        for (FoldRange f : fs) {
             TextCell c = arrangement.getCell(f.start());
-            if(c == null) {
+            if (c == null) {
                 // can be inside a folded range already
                 continue;
             }
 
-            Node ch;
+            FoldToggle t;
             if (n < children.size()) {
-                ch = children.get(n);
+                t = (FoldToggle)children.get(n);
             } else {
-                ch = createToggle();
-                ch.addEventHandler(MouseEvent.MOUSE_CLICKED, (ev) -> {
-                    handleToggle(ch, f);
+                t = new FoldToggle();
+                t.addEventHandler(MouseEvent.MOUSE_CLICKED, (ev) -> {
+                    handleToggle(t);
                 });
-                children.add(ch);
+                children.add(t);
             }
+            t.setRange(f);
 
             // FIX does not fill height, don't know why
-            RichUtils.layoutInArea(ch, 0, c.getY(), getWidth(), c.getHeight());
+            RichUtils.layoutInArea(t, 0, c.getY(), getWidth(), c.getHeight());
             n++;
         }
 
@@ -143,17 +145,6 @@ public class FoldController implements StyledTextModel.Listener {
         for (int i = children.size() - 1; i >= n; --i) {
             children.remove(i);
         }
-    }
-
-    private Node createToggle() {
-        Pane t = new Pane();
-        t.setMouseTransparent(true);
-        t.getStyleClass().add("fold-toggle");
-
-        Pane ch = new Pane(t);
-        ch.setMaxHeight(Double.MAX_VALUE);
-        ch.getStyleClass().add("fold-toggle-outer");
-        return ch;
     }
 
     @Override
@@ -168,7 +159,8 @@ public class FoldController implements StyledTextModel.Listener {
         vflow.layoutChildren();
     }
 
-    private void handleToggle(Node n, FoldRange f) {
+    private void handleToggle(FoldToggle t) {
+        FoldRange f = t.getFoldRange();
         boolean folded = (getCollapsedRange(f.start()) != null);
         if (folded) {
             // expand
@@ -180,8 +172,7 @@ public class FoldController implements StyledTextModel.Listener {
             }
             collapsed.add(f);
         }
-        // TODO maybe own class?
-        ((Pane)n).getChildren().get(0).pseudoClassStateChanged(COLLAPSED, !folded);
+        t.setFolded(!folded);
         vflow.invalidateLayout();
         IO.println("handleToggle " + f);// FIX
         //vflow.layoutChildren();
