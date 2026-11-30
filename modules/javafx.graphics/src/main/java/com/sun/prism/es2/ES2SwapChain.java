@@ -26,8 +26,10 @@
 package com.sun.prism.es2;
 
 import com.sun.glass.ui.Screen;
+import com.sun.glass.ui.WindowShadow;
 import com.sun.javafx.geom.Rectangle;
 import com.sun.prism.GraphicsResource;
+import com.sun.prism.Image;
 import com.sun.prism.Presentable;
 import com.sun.prism.PresentableState;
 import com.sun.prism.RTTexture;
@@ -35,6 +37,7 @@ import com.sun.prism.CompositeMode;
 import com.sun.prism.impl.PrismSettings;
 import com.sun.javafx.PlatformUtil;
 import com.sun.prism.ResourceFactory;
+import com.sun.prism.Texture;
 import com.sun.prism.Texture.WrapMode;
 
 class ES2SwapChain implements ES2RenderTarget, Presentable, GraphicsResource {
@@ -68,6 +71,10 @@ class ES2SwapChain implements ES2RenderTarget, Presentable, GraphicsResource {
      */
     private RTTexture stableBackbuffer;
     private boolean copyFullBuffer;
+
+    private WindowShadow shadow;
+    private Image shadowImage;
+    private int physicalWidth, physicalHeight;
 
     @Override
     public boolean isOpaque() {
@@ -128,9 +135,11 @@ class ES2SwapChain implements ES2RenderTarget, Presentable, GraphicsResource {
         try {
             ES2Graphics g = ES2Graphics.create(context, this);
             if (stableBackbuffer != null) {
-                if (needsResize) {
+                if (needsResize || physicalWidth != getPhysicalWidth() || physicalHeight != getPhysicalHeight()) {
                     g.forceRenderTarget();
                     needsResize = false;
+                    physicalWidth = getPhysicalWidth();
+                    physicalHeight = getPhysicalHeight();
                 }
                 // Copy (not blend) the stableBackbuffer into place.
                 //TODO: Determine why w/h is needed here
@@ -141,14 +150,25 @@ class ES2SwapChain implements ES2RenderTarget, Presentable, GraphicsResource {
                 int dw = pState.getOutputWidth();
                 int dh = pState.getOutputHeight();
                 copyFullBuffer = false;
+
+                WindowShadow windowShadow = pState.getWindowShadow();
+                int dx = 0, dy = 0, dyFlipped = 0;
+                if (windowShadow != null) {
+                    g.clear();
+                    drawShadow(g, windowShadow, dw, dh);
+                    dx = windowShadow.left();
+                    dy = windowShadow.top();
+                    dyFlipped = windowShadow.bottom();
+                }
+
                 if (isMSAA()) {
                     context.flushVertexBuffer();
                     // Note must flip the image vertically during blit
                     g.blit(stableBackbuffer, null,
-                            0, 0, sw, sh, 0, dh, dw, 0);
+                            0, 0, sw, sh, dx, dyFlipped + dh, dx + dw, dyFlipped);
                 } else {
                     drawTexture(g, stableBackbuffer,
-                                0, 0, dw, dh, 0, 0, sw, sh);
+                                dx, dy, dx + dw, dy + dh, 0, 0, sw, sh);
                 }
                 stableBackbuffer.unlock();
             }
@@ -171,6 +191,9 @@ class ES2SwapChain implements ES2RenderTarget, Presentable, GraphicsResource {
             // pass any window-level alpha setting on to the prism graphics object
             g.setExtraAlpha(pState.getAlpha());
             g.setCompositeMode(CompositeMode.SRC_OVER);
+        } else if (pState.getWindowShadow() != null) {
+            // blend the stable backbuffer over the window shadow
+            g.setCompositeMode(CompositeMode.SRC_OVER);
         } else {
             // we have a window manager - copy (not blend) stable backbuffer into place
             g.setCompositeMode(CompositeMode.SRC);
@@ -179,6 +202,55 @@ class ES2SwapChain implements ES2RenderTarget, Presentable, GraphicsResource {
         context.flushVertexBuffer();
         // restore the blend
         g.setCompositeMode(savedMode);
+    }
+
+    private void drawShadow(ES2Graphics g, WindowShadow windowShadow, int contentWidth, int contentHeight) {
+        if (shadow != windowShadow) {
+            shadow = windowShadow;
+            shadowImage = Image.fromIntArgbPreData(shadow.pixels(), shadow.width(), shadow.height());
+        }
+
+        Texture texture = context.getResourceFactory().getCachedTexture(shadowImage, WrapMode.CLAMP_TO_EDGE);
+        if (texture == null) {
+            return;
+        }
+
+        int width = contentWidth + shadow.left() + shadow.right();
+        int height = contentHeight + shadow.top() + shadow.bottom();
+        int sliceX = shadow.left() + shadow.slice();
+        int sliceY = shadow.top() + shadow.slice();
+
+        float[] sx = { 0, sliceX, sliceX + 1, shadow.width() };
+        float[] sy = { 0, sliceY, sliceY + 1, shadow.height() };
+        float[] dx = { 0, Math.min(sx[1], width / 2f), Math.max(width - (sx[3] - sx[2]), width / 2f), width };
+        float[] dy = { 0, Math.min(sy[1], height / 2f), Math.max(height - (sy[3] - sy[2]), height / 2f), height };
+
+        CompositeMode savedMode = g.getCompositeMode();
+        g.setCompositeMode(CompositeMode.SRC);
+
+        for (int row = 0; row < 3; ++row) {
+            for (int column = 0; column < 3; ++column) {
+                if (dx[column + 1] > dx[column] && dy[row + 1] > dy[row]) {
+                    g.drawTexture(texture,
+                                  dx[column], dy[row], dx[column + 1], dy[row + 1],
+                                  sx[column], sy[row], sx[column + 1], sy[row + 1]);
+                }
+            }
+        }
+
+        context.flushVertexBuffer();
+        g.setCompositeMode(savedMode);
+        texture.unlock();
+    }
+
+    private int getShadowWidth() {
+        WindowShadow windowShadow = pState.getWindowShadow();
+        return windowShadow != null ? windowShadow.left() + windowShadow.right() : 0;
+    }
+
+    private int getShadowHeight() {
+        WindowShadow windowShadow = pState.getWindowShadow();
+        return windowShadow != null ? windowShadow.top() + windowShadow.bottom() : 0;
     }
 
     @Override
@@ -249,12 +321,12 @@ class ES2SwapChain implements ES2RenderTarget, Presentable, GraphicsResource {
 
     @Override
     public int getPhysicalWidth() {
-        return pState.getOutputWidth();
+        return pState.getOutputWidth() + getShadowWidth();
     }
 
     @Override
     public int getPhysicalHeight() {
-        return pState.getOutputHeight();
+        return pState.getOutputHeight() + getShadowHeight();
     }
 
     @Override
@@ -282,12 +354,12 @@ class ES2SwapChain implements ES2RenderTarget, Presentable, GraphicsResource {
 
     @Override
     public int getContentWidth() {
-        return pState.getOutputWidth();
+        return pState.getOutputWidth() + getShadowWidth();
     }
 
     @Override
     public int getContentHeight() {
-        return pState.getOutputHeight();
+        return pState.getOutputHeight() + getShadowHeight();
     }
 
     @Override

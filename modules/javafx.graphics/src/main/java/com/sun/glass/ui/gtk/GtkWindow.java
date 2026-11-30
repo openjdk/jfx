@@ -32,11 +32,15 @@ import com.sun.glass.ui.Screen;
 import com.sun.glass.ui.View;
 import com.sun.glass.ui.Window;
 import com.sun.glass.ui.HeaderButtonOverlay;
+import com.sun.glass.ui.WindowShadow;
 import java.lang.annotation.Native;
 
 class GtkWindow extends Window {
 
     private final boolean hasAlphaChannel;
+    private WindowShadow shadow;
+    private WindowDecorationTheme shadowTheme;
+    private float shadowScale;
 
     public GtkWindow(Window owner, Screen screen, int styleMask) {
         super(owner, screen, styleMask);
@@ -44,6 +48,10 @@ class GtkWindow extends Window {
 
         if (isExtendedWindow()) {
             headerButtonHeightProperty().subscribe(this::onPrefHeaderButtonHeightChanged);
+
+            if (hasAlphaChannel) {
+                updateShadow();
+            }
         }
     }
 
@@ -125,6 +133,10 @@ class GtkWindow extends Window {
     private native boolean isVisible(long ptr);
 
     private native boolean _hasAlphaChannel(long ptr);
+
+    private native void _setShadowInsets(long ptr, int top, int right, int bottom, int left);
+
+    private native boolean _hasShadow(long ptr);
 
     @Override
     protected boolean _setVisible(long ptr, boolean visible) {
@@ -254,11 +266,29 @@ class GtkWindow extends Window {
 
     @Override
     public float getCornerRadius() {
-        if (!isExtendedWindow() || !hasAlphaChannel || isMaximized() || view == null || view.isInFullscreen()) {
-            return 0;
+        return isShadowVisible() ? PlatformThemeObserver.getInstance().getTheme().getCornerRadius() : 0;
+    }
+
+    @Override
+    public WindowShadow getShadow() {
+        return isShadowVisible() ? updateShadow() : null;
+    }
+
+    private boolean isShadowVisible() {
+        return isExtendedWindow() && hasAlphaChannel && !isClosed() && _hasShadow(super.getRawHandle());
+    }
+
+    private WindowShadow updateShadow() {
+        WindowDecorationTheme theme = PlatformThemeObserver.getInstance().getTheme();
+
+        if (shadow == null || shadowTheme != theme || shadowScale != platformScaleX) {
+            shadow = theme.createShadow(platformScaleX);
+            shadowTheme = theme;
+            shadowScale = platformScaleX;
+            _setShadowInsets(super.getRawHandle(), shadow.top(), shadow.right(), shadow.bottom(), shadow.left());
         }
 
-        return PlatformThemeObserver.getInstance().getTheme().getCornerRadius();
+        return shadow;
     }
 
     @Native private static final int HT_UNSPECIFIED = 0;

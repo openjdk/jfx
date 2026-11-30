@@ -321,6 +321,9 @@ class WindowContext: public DeletedMemDebug<0xCC> {
     Observable<OptionalAxisPoint> window_location;
     Observable<Rectangle> window_extents = Rectangle{0, 0, 0, 0};
 
+    Rectangle requested_shadow_extents{0, 0, 0, 0};
+    Observable<Rectangle> shadow_extents = Rectangle{0, 0, 0, 0};
+
     bool needs_to_update_frame_extents{false};
     float gravity_x{0};
     float gravity_y{0};
@@ -388,6 +391,8 @@ public:
     bool is_fullscreen();
     bool is_floating();
     bool has_alpha_channel();
+    void set_shadow_extents(int, int, int, int);
+    Rectangle get_shadow_extents();
     bool set_view(jobject);
     bool grab_focus();
     void ungrab_focus();
@@ -447,6 +452,9 @@ private:
     void maximize(bool);
     void iconify(bool);
     void update_window_size();
+    void update_shadow_extents();
+    void apply_shadow_extents();
+    void update_input_shape();
     void move_resize(int, int, bool, bool, int, int);
     void add_wmf(GdkWMFunction, bool force = false);
     void remove_wmf(GdkWMFunction, bool force = false);

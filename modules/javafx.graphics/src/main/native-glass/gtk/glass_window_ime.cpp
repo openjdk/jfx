@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2011, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2011, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -164,8 +164,9 @@ void WindowContext::updateCaretPos() {
 
     GdkRectangle rect;
     if (nativePos) {
-        rect.x = (int) nativePos[0];
-        rect.y = (int) nativePos[1];
+        Rectangle shadow = shadow_extents.get();
+        rect.x = (int) nativePos[0] + shadow.x;
+        rect.y = (int) nativePos[1] + shadow.y;
         rect.width = 0;
         rect.height = 0;
 

@@ -542,6 +542,37 @@ JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1hasAlphaChannel
     return ctx->has_alpha_channel() ? JNI_TRUE : JNI_FALSE;
 }
 
+/*
+ * Class:     com_sun_glass_ui_gtk_GtkWindow
+ * Method:    _setShadowInsets
+ * Signature: (JIIII)V
+ */
+JNIEXPORT void JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1setShadowInsets
+    (JNIEnv * env, jobject obj, jlong ptr, jint top, jint right, jint bottom, jint left)
+{
+    (void)env;
+    (void)obj;
+
+    WindowContext* ctx = JLONG_TO_WINDOW_CTX(ptr);
+    ctx->set_shadow_extents(top, right, bottom, left);
+}
+
+/*
+ * Class:     com_sun_glass_ui_gtk_GtkWindow
+ * Method:    _hasShadow
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1hasShadow
+    (JNIEnv * env, jobject obj, jlong ptr)
+{
+    (void)env;
+    (void)obj;
+
+    WindowContext* ctx = JLONG_TO_WINDOW_CTX(ptr);
+    Rectangle shadow = ctx->get_shadow_extents();
+    return (shadow.width > 0 || shadow.height > 0) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jlong JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1getNativeWindowImpl
     (JNIEnv * env, jobject obj, jlong ptr)
 {

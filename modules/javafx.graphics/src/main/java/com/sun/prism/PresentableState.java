@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -30,6 +30,7 @@ import com.sun.glass.ui.Pixels;
 import com.sun.glass.ui.Screen;
 import com.sun.glass.ui.View;
 import com.sun.glass.ui.Window;
+import com.sun.glass.ui.WindowShadow;
 
 /**
  * PresentableState is intended to provide for a shadow copy of View/Window
@@ -58,6 +59,7 @@ public abstract class PresentableState {
     protected int screenWidth;
     protected boolean isWindowVisible;
     protected boolean isWindowMinimized;
+    protected WindowShadow windowShadow;
     protected static final boolean hasWindowManager =
             Application.GetApplication().hasWindowManager();
     // Between PaintCollector and *Painter, there is a window where
@@ -227,6 +229,10 @@ public abstract class PresentableState {
         return isWindowVisible;
     }
 
+    public WindowShadow getWindowShadow() {
+        return windowShadow;
+    }
+
     /**
      * @return true if the underlying window is managed by a window manager
      * external to JavaFX
@@ -369,6 +375,7 @@ public abstract class PresentableState {
             isClosed = view.isClosed();
             isWindowVisible = window.isVisible();
             isWindowMinimized = window.isMinimized();
+            windowShadow = window.getShadow();
             update(window.getPlatformScaleX(), window.getPlatformScaleY(),
                    window.getRenderScaleX(),   window.getRenderScaleY(),
                    window.getOutputScaleX(),   window.getOutputScaleY());
@@ -385,6 +392,7 @@ public abstract class PresentableState {
             nativeView = -1;
             nativeWindowHandle = -1;
             isClosed = true;
+            windowShadow = null;
         }
     }
 }

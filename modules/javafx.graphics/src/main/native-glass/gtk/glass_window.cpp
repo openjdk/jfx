@@ -48,6 +48,9 @@
 // Resize border width of EXTENDED windows
 #define RESIZE_BORDER_WIDTH 5
 
+// Resize border width of the shadow of EXTENDED windows
+#define RESIZE_SHADOW_WIDTH 10
+
 static constexpr GdkWMFunction ALL_WM_FUNCTIONS = static_cast<GdkWMFunction>(
     GDK_FUNC_RESIZE | GDK_FUNC_MOVE | GDK_FUNC_MINIMIZE | GDK_FUNC_MAXIMIZE | GDK_FUNC_CLOSE);
 
@@ -84,6 +87,15 @@ static bool gdk_visual_is_rgba(GdkVisual *visual) {
 // Iconified not considered here
 static bool is_state_floating(GdkWindowState state) {
     return (state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)) == 0;
+}
+
+static bool is_state_tiled(GdkWindowState state) {
+    int mask = GDK_WINDOW_STATE_TILED;
+#if GTK_CHECK_VERSION(3, 22, 23)
+    mask |= GDK_WINDOW_STATE_TOP_TILED | GDK_WINDOW_STATE_RIGHT_TILED
+            | GDK_WINDOW_STATE_BOTTOM_TILED | GDK_WINDOW_STATE_LEFT_TILED;
+#endif
+    return (state & mask) != 0;
 }
 
 static inline jint gdk_button_number_to_mouse_button(guint button) {
@@ -193,6 +205,11 @@ WindowContext::WindowContext(jobject _jwindow, WindowContext* _owner, long _scre
         update_window_size();
     });
 
+    shadow_extents.setOnChange([this](const Rectangle& rect) {
+        apply_shadow_extents();
+        update_window_constraints();
+    });
+
     load_cached_extents();
 }
 
@@ -259,6 +276,10 @@ void WindowContext::process_realize() {
         gdk_window_set_background_rgba(gdk_window, &background_color);
     }
 
+    // The window manager needs the shadow extents before the window is mapped
+    update_shadow_extents();
+    apply_shadow_extents();
+
     if (log_id.empty()) {
         log_id = std::to_string(GDK_WINDOW_XID(gdk_window));
     }
@@ -307,7 +328,8 @@ void WindowContext::notify_focus_disabled() {
 
 void WindowContext::process_expose(GdkEventExpose* event) {
     GdkRectangle r = event->area;
-    notify_repaint({ r.x, r.y, r.width, r.height });
+    Rectangle shadow = shadow_extents.get();
+    notify_repaint({ r.x - shadow.x, r.y - shadow.y, r.width, r.height });
 }
 
 void WindowContext::process_map() {
@@ -510,12 +532,13 @@ void WindowContext::process_mouse_button(GdkEventButton* event, bool synthesized
     }
 
     jint button = gdk_button_number_to_mouse_button(event->button);
+    Rectangle shadow = shadow_extents.get();
 
     if (jview && button != com_sun_glass_events_MouseEvent_BUTTON_NONE) {
         mainEnv->CallVoidMethod(jview, jViewNotifyMouse,
                 press ? com_sun_glass_events_MouseEvent_DOWN : com_sun_glass_events_MouseEvent_UP,
                 button,
-                (jint) event->x, (jint) event->y,
+                (jint) event->x - shadow.x, (jint) event->y - shadow.y,
                 (jint) event->x_root, (jint) event->y_root,
                 gdk_modifier_mask_to_glass(state),
                 (event->button == 3 && press) ? JNI_TRUE : JNI_FALSE,
@@ -524,7 +547,7 @@ void WindowContext::process_mouse_button(GdkEventButton* event, bool synthesized
 
         if (jview && event->button == 3 && press) {
             mainEnv->CallVoidMethod(jview, jViewNotifyMenu,
-                    (jint)event->x, (jint)event->y,
+                    (jint)event->x - shadow.x, (jint)event->y - shadow.y,
                     (jint)event->x_root, (jint)event->y_root,
                     JNI_FALSE);
             CHECK_JNI_EXCEPTION(mainEnv)
@@ -563,10 +586,11 @@ void WindowContext::process_mouse_motion(GdkEventMotion *event) {
     }
 
     if (jview) {
+        Rectangle shadow = shadow_extents.get();
         mainEnv->CallVoidMethod(jview, jViewNotifyMouse,
                 isDrag ? com_sun_glass_events_MouseEvent_DRAG : com_sun_glass_events_MouseEvent_MOVE,
                 button,
-                (jint) event->x, (jint) event->y,
+                (jint) event->x - shadow.x, (jint) event->y - shadow.y,
                 (jint) event->x_root, (jint) event->y_root,
                 glass_modifier,
                 JNI_FALSE,
@@ -607,8 +631,9 @@ void WindowContext::process_mouse_scroll(GdkEventScroll *event) {
         dx = t;
     }
     if (jview) {
+        Rectangle shadow = shadow_extents.get();
         mainEnv->CallVoidMethod(jview, jViewNotifyScroll,
-                (jint) event->x, (jint) event->y,
+                (jint) event->x - shadow.x, (jint) event->y - shadow.y,
                 (jint) event->x_root, (jint) event->y_root,
                 dx, dy,
                 gdk_modifier_mask_to_glass(event->state),
@@ -632,10 +657,11 @@ void WindowContext::process_mouse_cross(GdkEventCrossing *event) {
 
         if (enter != is_mouse_entered) {
             is_mouse_entered = enter;
+            Rectangle shadow = shadow_extents.get();
             mainEnv->CallVoidMethod(jview, jViewNotifyMouse,
                     enter ? com_sun_glass_events_MouseEvent_ENTER : com_sun_glass_events_MouseEvent_EXIT,
                     com_sun_glass_events_MouseEvent_BUTTON_NONE,
-                    (jint) event->x, (jint) event->y,
+                    (jint) event->x - shadow.x, (jint) event->y - shadow.y,
                     (jint) event->x_root, (jint) event->y_root,
                     gdk_modifier_mask_to_glass(state),
                     JNI_FALSE,
@@ -697,7 +723,8 @@ void WindowContext::process_key(GdkEventKey *event) {
 }
 
 void WindowContext::paint(void* data, jint width, jint height) {
-    cairo_rectangle_int_t rect = {0, 0, width, height};
+    Rectangle shadow = shadow_extents.get();
+    cairo_rectangle_int_t rect = {shadow.x, shadow.y, width, height};
     cairo_region_t *region = cairo_region_create_rectangle(&rect);
     gdk_window_begin_paint_region(gdk_window, region);
 
@@ -709,7 +736,7 @@ void WindowContext::paint(void* data, jint width, jint height) {
             CAIRO_FORMAT_ARGB32,
             width, height, width * 4);
 
-    cairo_set_source_surface(context, cairo_surface, 0, 0);
+    cairo_set_source_surface(context, cairo_surface, shadow.x, shadow.y);
     cairo_set_operator(context, CAIRO_OPERATOR_SOURCE);
     cairo_paint(context);
 
@@ -1029,6 +1056,8 @@ void WindowContext::process_property_notify(GdkEventProperty *event) {
 }
 
 void WindowContext::process_state(GdkEventWindowState *event) {
+    update_shadow_extents();
+
     if (!(event->changed_mask & (GDK_WINDOW_STATE_ICONIFIED
                                 | GDK_WINDOW_STATE_MAXIMIZED
                                 | GDK_WINDOW_STATE_FULLSCREEN
@@ -1173,6 +1202,8 @@ void WindowContext::process_configure(GdkEventConfigure *event) {
     int x, y;
     int view_x = 0, view_y = 0;
 
+    Rectangle shadow = shadow_extents.get();
+
     if (frame_type == TITLED) {
         // view_x and view_y represent the position of the content relative to the left corner of the window,
         // taking into account window decorations (such as title bars and borders) applied by the window manager
@@ -1190,16 +1221,17 @@ void WindowContext::process_configure(GdkEventConfigure *event) {
         view_position.set({view_x, view_y});
     } else {
         view_position.set({0, 0});
-        x = event->x;
-        y = event->y;
+        x = event->x + shadow.x;
+        y = event->y + shadow.y;
     }
 
     LOG(POSITION, log_id, "process_configure: view_position x=%d, y=%d\n", view_x, view_y);
 
      // See the comment on move_resize about only trusting it when mapped
      if (mapped) {
-        view_size.set({event->width, event->height});
+        view_size.set({event->width - shadow.width, event->height - shadow.height});
         window_location.set({x, y});
+        update_input_shape();
      }
 
     glong to_screen = getScreenPtrForLocation(event->x, event->y);
@@ -1281,6 +1313,24 @@ void WindowContext::update_window_constraints(Size unresizable_size) {
         LOG(SIZE, log_id, "update_window_constraints: unresizable: %d,%d\n", w, h);
     }
 
+    Rectangle shadow = shadow_extents.get();
+
+    if (shadow.width > 0 || shadow.height > 0) {
+        if (!(flags & GDK_HINT_MIN_SIZE)) {
+            flags |= GDK_HINT_MIN_SIZE;
+            hints.min_width = 1;
+            hints.min_height = 1;
+        }
+
+        hints.min_width += shadow.width;
+        hints.min_height += shadow.height;
+
+        if (flags & GDK_HINT_MAX_SIZE) {
+            hints.max_width = std::min(hints.max_width + shadow.width, MAX_WINDOW_SIZE);
+            hints.max_height = std::min(hints.max_height + shadow.height, MAX_WINDOW_SIZE);
+        }
+    }
+
      gtk_window_set_geometry_hints(GTK_WINDOW(gtk_widget), nullptr, &hints, (GdkWindowHints) flags);
 }
 
@@ -1288,6 +1338,7 @@ void WindowContext::set_resizable(bool res) {
     LOG(SIZE, log_id, "set_resizable: %s\n", res ? "true" : "false");
     resizable = res;
     update_window_constraints();
+    update_input_shape();
 }
 
 bool WindowContext::is_resizable() {
@@ -1329,6 +1380,73 @@ bool WindowContext::is_floating() {
 bool WindowContext::has_alpha_channel() {
     return gdk_screen_is_composited(gdk_screen_get_default())
             && gdk_visual_is_rgba(gtk_widget_get_visual(gtk_widget));
+}
+
+void WindowContext::set_shadow_extents(int top, int right, int bottom, int left) {
+    LOG(SIZE, log_id, "set_shadow_extents: top=%d, right=%d, bottom=%d, left=%d\n", top, right, bottom, left);
+    requested_shadow_extents = {left, top, left + right, top + bottom};
+    update_shadow_extents();
+}
+
+Rectangle WindowContext::get_shadow_extents() {
+    return shadow_extents.get();
+}
+
+void WindowContext::update_shadow_extents() {
+    GdkWindowState state = (mapped && GDK_IS_WINDOW(gdk_window))
+            ? gdk_window_get_state(gdk_window)
+            : static_cast<GdkWindowState>(initial_state_mask);
+
+    bool visible = frame_type == EXTENDED
+            && has_alpha_channel()
+            && is_state_floating(state)
+            && !is_state_tiled(state);
+
+    shadow_extents.set(visible ? requested_shadow_extents : Rectangle{0, 0, 0, 0});
+}
+
+void WindowContext::apply_shadow_extents() {
+    if (!GDK_IS_WINDOW(gdk_window) || requested_shadow_extents == Rectangle{0, 0, 0, 0}) return;
+
+    Rectangle extents = shadow_extents.get();
+
+    LOG(SIZE, log_id, "apply_shadow_extents: left=%d, top=%d, right=%d, bottom=%d\n",
+            extents.x, extents.y, extents.width - extents.x, extents.height - extents.y);
+
+    gdk_window_set_shadow_width(gdk_window, extents.x, extents.width - extents.x,
+                                extents.y, extents.height - extents.y);
+    update_input_shape();
+}
+
+void WindowContext::update_input_shape() {
+    if (!GDK_IS_WINDOW(gdk_window) || requested_shadow_extents == Rectangle{0, 0, 0, 0}) return;
+
+    Rectangle extents = shadow_extents.get();
+
+    if (extents == Rectangle{0, 0, 0, 0}) {
+        gdk_window_input_shape_combine_region(gdk_window, nullptr, 0, 0);
+        return;
+    }
+
+    Size size = view_size.get();
+    if (!size.is_valid()) return;
+
+    int border = is_resizable() ? RESIZE_SHADOW_WIDTH : 0;
+    int left = std::min(extents.x, border);
+    int top = std::min(extents.y, border);
+    int right = std::min(extents.width - extents.x, border);
+    int bottom = std::min(extents.height - extents.y, border);
+
+    cairo_rectangle_int_t rect = {
+        extents.x - left,
+        extents.y - top,
+        size.width + left + right,
+        size.height + top + bottom
+    };
+
+    cairo_region_t* region = cairo_region_create_rectangle(&rect);
+    gdk_window_input_shape_combine_region(gdk_window, region, 0, 0);
+    cairo_region_destroy(region);
 }
 
 void WindowContext::set_visible(bool visible) {
@@ -1621,6 +1739,7 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
     LOG(SIZE, log_id, "move_resize: width=%d, height=%d, wSet=%d, hSet=%d\n", width, height, wSet, hSet);
 
     auto loc = window_location.get();
+    Rectangle shadow = shadow_extents.get();
 
     int newX = 0, newY = 0;
 
@@ -1639,7 +1758,7 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
         }
 
         LOG(POSITION, log_id, "--> move_resize: gtk_window_move: x=%d, y=%d\n", newX, newY);
-        gtk_window_move(GTK_WINDOW(gtk_widget), newX, newY);
+        gtk_window_move(GTK_WINDOW(gtk_widget), newX - shadow.x, newY - shadow.y);
     }
 
     Size size = view_size.get();
@@ -1704,10 +1823,10 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
 
     if (mapped) {
         LOG(SIZE, log_id, "--> move_resize: gtk_window_resize: w=%d, h=%d\n", boundsW, boundsH);
-        gtk_window_resize(GTK_WINDOW(gtk_widget), boundsW, boundsH);
+        gtk_window_resize(GTK_WINDOW(gtk_widget), boundsW + shadow.width, boundsH + shadow.height);
     } else {
         LOG(SIZE, log_id, "--> move_resize: gtk_window_set_default_size: w=%d, h=%d\n", boundsW, boundsH);
-        gtk_window_set_default_size(GTK_WINDOW(gtk_widget), boundsW, boundsH);
+        gtk_window_set_default_size(GTK_WINDOW(gtk_widget), boundsW + shadow.width, boundsH + shadow.height);
     }
 
     if (not_resizable) {
@@ -1796,6 +1915,10 @@ void WindowContext::update_view_size() {
         int width = 0, height = 0;
         gdk_window_get_geometry(gdk_window, nullptr, nullptr, &width, &height);
 
+        Rectangle shadow = shadow_extents.get();
+        width -= shadow.width;
+        height -= shadow.height;
+
         LOG(SIZE, log_id, "update_view_size: %d,%d\n", width, height);
 
         view_size.set({width, height});
@@ -1816,8 +1939,10 @@ void WindowContext::show_system_menu(int x, int y) {
         return;
     }
 
+    Rectangle shadow = shadow_extents.get();
+
     gint rx = 0, ry = 0;
-    gdk_window_get_root_coords(gdk_window, x, y, &rx, &ry);
+    gdk_window_get_root_coords(gdk_window, x + shadow.x, y + shadow.y, &rx, &ry);
 
     GdkEvent* event = (GdkEvent*)gdk_event_new(GDK_BUTTON_PRESS);
     GdkEventButton* buttonEvent = (GdkEventButton*)event;
@@ -1872,10 +1997,14 @@ void WindowContextExtended::process_mouse_button(GdkEventButton* event, bool syn
         return;
     }
 
+    Rectangle shadow = get_shadow_extents();
+    int x = (int)event->x - shadow.x;
+    int y = (int)event->y - shadow.y;
+
     // Double-clicking on the drag area maximizes the window (or restores its size).
     if (is_resizable() && event->type == GDK_2BUTTON_PRESS) {
         jint hitTestResult = mainEnv->CallIntMethod(
-            jwindow, jGtkWindowNonClientHitTest, (jint)event->x, (jint)event->y);
+            jwindow, jGtkWindowNonClientHitTest, (jint)x, (jint)y);
         CHECK_JNI_EXCEPTION(mainEnv)
 
         if (hitTestResult == com_sun_glass_ui_gtk_GtkWindow_HT_CAPTION) {
@@ -1888,15 +2017,15 @@ void WindowContextExtended::process_mouse_button(GdkEventButton* event, bool syn
 
     if (event->button == 1 && event->type == GDK_BUTTON_PRESS) {
         jint hitTestResult = mainEnv->CallIntMethod(
-            jwindow, jGtkWindowNonClientHitTest, (jint)event->x, (jint)event->y);
+            jwindow, jGtkWindowNonClientHitTest, (jint)x, (jint)y);
         CHECK_JNI_EXCEPTION(mainEnv)
 
         GdkWindowEdge edge;
         bool shouldStartResizeDrag =
             is_resizable() &&
             !is_maximized() &&
-            get_window_edge(event->x, event->y, &edge) &&
-            (edge != GDK_WINDOW_EDGE_NORTH || hitTestResult != com_sun_glass_ui_gtk_GtkWindow_HT_CLIENT);
+            get_window_edge(x, y, &edge) &&
+            (edge != GDK_WINDOW_EDGE_NORTH || y < 0 || hitTestResult != com_sun_glass_ui_gtk_GtkWindow_HT_CLIENT);
 
         // Clicking on a window edge starts a move-resize operation.
         if (shouldStartResizeDrag) {
@@ -1931,10 +2060,11 @@ void WindowContextExtended::process_mouse_cross(GdkEventCrossing* event) {
     // being false at this point.
     if (jview && is_mouse_entered && event->type != GDK_ENTER_NOTIFY) {
         is_mouse_entered = false;
+        Rectangle shadow = get_shadow_extents();
         mainEnv->CallVoidMethod(jview, jViewNotifyMouse,
             com_sun_glass_events_MouseEvent_EXIT,
             com_sun_glass_events_MouseEvent_BUTTON_NONE,
-            (jint) event->x, (jint) event->y,
+            (jint) event->x - shadow.x, (jint) event->y - shadow.y,
             (jint) event->x_root, (jint) event->y_root,
             gdk_modifier_mask_to_glass(event->state),
             JNI_FALSE,
@@ -1951,8 +2081,12 @@ void WindowContextExtended::process_mouse_cross(GdkEventCrossing* event) {
 void WindowContextExtended::process_mouse_motion(GdkEventMotion* event) {
     GdkWindowEdge edge;
 
+    Rectangle shadow = get_shadow_extents();
+    int x = (int)event->x - shadow.x;
+    int y = (int)event->y - shadow.y;
+
     if (!jview || !jwindow || !is_floating() || !is_resizable()
-            || !get_window_edge(event->x, event->y, &edge)) {
+            || !get_window_edge(x, y, &edge)) {
         // If is_mouse_entered is false at this point, the cursor was on the resize border just a moment
         // ago (which doesn't count as a client area, even though it is on the window). Since the cursor
         // has now entered the client area, we need to send MouseEvent.ENTER to FX.
@@ -1961,7 +2095,7 @@ void WindowContextExtended::process_mouse_motion(GdkEventMotion* event) {
             mainEnv->CallVoidMethod(jview, jViewNotifyMouse,
                 com_sun_glass_events_MouseEvent_ENTER,
                 com_sun_glass_events_MouseEvent_BUTTON_NONE,
-                (jint) event->x, (jint) event->y,
+                (jint) x, (jint) y,
                 (jint) event->x_root, (jint) event->y_root,
                 gdk_modifier_mask_to_glass(event->state),
                 JNI_FALSE,
@@ -1975,10 +2109,10 @@ void WindowContextExtended::process_mouse_motion(GdkEventMotion* event) {
     }
 
     jint hitTestResult = mainEnv->CallIntMethod(
-        jwindow, jGtkWindowNonClientHitTest, (jint)event->x, (jint)event->y);
+        jwindow, jGtkWindowNonClientHitTest, (jint)x, (jint)y);
     CHECK_JNI_EXCEPTION(mainEnv)
 
-    if (edge == GDK_WINDOW_EDGE_NORTH && hitTestResult == com_sun_glass_ui_gtk_GtkWindow_HT_CLIENT) {
+    if (edge == GDK_WINDOW_EDGE_NORTH && y >= 0 && hitTestResult == com_sun_glass_ui_gtk_GtkWindow_HT_CLIENT) {
         set_cursor_override(nullptr);
         WindowContext::process_mouse_motion(event);
         return;
@@ -2012,7 +2146,7 @@ void WindowContextExtended::process_mouse_motion(GdkEventMotion* event) {
         mainEnv->CallVoidMethod(jview, jViewNotifyMouse,
             com_sun_glass_events_MouseEvent_EXIT,
             com_sun_glass_events_MouseEvent_BUTTON_NONE,
-            (jint) event->x, (jint) event->y,
+            (jint) x, (jint) y,
             (jint) event->x_root, (jint) event->y_root,
             gdk_modifier_mask_to_glass(event->state),
             JNI_FALSE,

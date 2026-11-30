@@ -782,6 +782,10 @@ public abstract class Window {
         return 0;
     }
 
+    public WindowShadow getShadow() {
+        return null;
+    }
+
     public boolean isFocused() {
         Application.checkEventThread();
         return this.isFocused;
