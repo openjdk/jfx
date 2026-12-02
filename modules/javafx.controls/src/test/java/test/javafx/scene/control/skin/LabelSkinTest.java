@@ -102,6 +102,7 @@ public class LabelSkinTest {
     public void teardown() {
         if (stageLoader != null) {
             stageLoader.dispose();
+            stageLoader = null;
         }
     }
 
