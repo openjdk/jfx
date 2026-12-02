@@ -25,6 +25,7 @@
 
 package test.javafx.scene.control.skin;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -2121,13 +2122,13 @@ public class LabelSkinTest {
     @Test
     public void testMnemonics_setMnemonicParsing() {
         label.setMnemonicParsing(true);
-        checkMnemonics();
+        verifyMnemonics();
 
         label.setMnemonicParsing(false);
-        checkMnemonics();
+        verifyMnemonics();
 
         label.setMnemonicParsing(true);
-        checkMnemonics();
+        verifyMnemonics();
     }
 
     @Test
@@ -2135,16 +2136,16 @@ public class LabelSkinTest {
         label.setMnemonicParsing(true);
 
         ContentDisplay originalContentDisplay = label.getContentDisplay();
-        checkMnemonics();
+        verifyMnemonics();
 
         label.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-        checkMnemonics();
+        verifyMnemonics();
 
         label.setContentDisplay(ContentDisplay.TEXT_ONLY);
-        checkMnemonics();
+        verifyMnemonics();
 
         label.setContentDisplay(originalContentDisplay);
-        checkMnemonics();
+        verifyMnemonics();
     }
 
     @Test
@@ -2155,7 +2156,7 @@ public class LabelSkinTest {
         label.setGraphic(new Label());
         label.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         stageLoader = new StageLoader(label);
-        Toolkit.getToolkit().firePulse(); // No NPE
+        assertDoesNotThrow(() -> Toolkit.getToolkit().firePulse());
     }
 
     @ParameterizedTest
@@ -2173,7 +2174,7 @@ public class LabelSkinTest {
         }
         stageLoader = new StageLoader(root);
 
-        checkMnemonics();
+        verifyMnemonics();
     }
 
     @ParameterizedTest
@@ -2193,7 +2194,7 @@ public class LabelSkinTest {
         label.setGraphic(graphic);
         label.setLabelFor(labelFor);
 
-        checkMnemonics();
+        verifyMnemonics();
     }
 
     private static Stream<Arguments> provide_testMnemonics_with_same_Labeled_and_Scene() {
@@ -2242,15 +2243,7 @@ public class LabelSkinTest {
         return arguments.stream();
     }
 
-    private static <T> List<T> listOf(T... a) {
-        List<T> result = new ArrayList<>();
-        for (T o : a) {
-            result.add(o);
-        }
-        return result;
-    }
-
-    private void checkMnemonics() {
+    private void verifyMnemonics() {
         Toolkit tk = Toolkit.getToolkit();
         if (stageLoader == null) {
             stageLoader = new StageLoader(label);
