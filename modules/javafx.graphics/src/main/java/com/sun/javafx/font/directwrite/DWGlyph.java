@@ -175,11 +175,6 @@ public class DWGlyph implements Glyph {
             return new byte[0];
         }
 
-        if (DWFontStrike.SYMMETRIC_GLYPHS) {
-            IDWriteFactory factory = DWFactory.getDWriteFactory();
-            target.SetTextRenderingMode(factory, OS.DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC);
-        }
-
         DWRITE_MATRIX matrix = strike.matrix;
         D2D1_MATRIX_3X2_F transform;
         if (matrix != null) {
@@ -200,6 +195,11 @@ public class DWGlyph implements Glyph {
         ID2D1Brush brush = target.CreateSolidColorBrush(BLACK);
         if (!lcd) {
             target.SetTextAntialiasMode(OS.D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        } else {
+            // This only happens when the DirectWrite calls in
+            // getLCDMask fail. We use CLEARTYPE to ensure we get
+            // three mask values per pixel.
+            target.SetTextAntialiasMode(OS.D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
         }
         target.DrawGlyphRun(pt, run, brush, OS.DWRITE_MEASURING_MODE_NATURAL);
         int hr = target.EndDraw();
@@ -305,7 +305,12 @@ public class DWGlyph implements Glyph {
         prop.usage = OS.D2D1_RENDER_TARGET_USAGE_NONE;
         prop.minLevel = OS.D2D1_FEATURE_LEVEL_DEFAULT;
         ID2D1Factory factory = DWFactory.getD2DFactory();
-        return factory.CreateWicBitmapRenderTarget(bitmap, prop);
+        var target = factory.CreateWicBitmapRenderTarget(bitmap, prop);
+        if (DWFontStrike.SYMMETRIC_GLYPHS && target != null) {
+            IDWriteFactory dwFactory = DWFactory.getDWriteFactory();
+            target.SetTextRenderingMode(dwFactory, OS.DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC);
+        }
+        return target;
     }
 
     @Override
