@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2010, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -842,6 +842,7 @@ public class Window implements EventTarget {
                 oldScene.getPreferences().colorSchemeProperty().removeListener(colorSchemeListener);
                 SceneHelper.setWindow(oldScene, null);
                 StyleManager.getInstance().forget(oldScene);
+                NodeHelper.scheduleReapplyCSS(oldScene.getRoot(), false);
             }
             if (newScene != null) {
                 final Window oldWindow = newScene.getWindow();
@@ -1157,6 +1158,7 @@ public class Window implements EventTarget {
                         peer.setScene(null);
                         SceneHelper.disposePeer(getScene());
                         StyleManager.getInstance().forget(getScene());
+                        NodeHelper.scheduleReapplyCSS(getScene().getRoot(), false);
                     }
 
                     // Remove toolkit pulse listener

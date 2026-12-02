@@ -134,6 +134,10 @@ public abstract class NodeHelper {
         getHelper(node).processCSSImpl(node);
     }
 
+    public static List<String> getStyleClassOrNull(Node node) {
+        return nodeAccessor.getStyleClassOrNull(node);
+    }
+
     /*
      * Methods that will be overridden by subclasses
      */
@@ -291,8 +295,8 @@ public abstract class NodeHelper {
         nodeAccessor.reapplyCSS(node);
     }
 
-    public static void scheduleReapplyCSS(Node node) {
-        nodeAccessor.scheduleReapplyCSS(node);
+    public static void scheduleReapplyCSS(Node node, boolean requestPulse) {
+        nodeAccessor.scheduleReapplyCSS(node, requestPulse);
     }
 
     public static boolean isInitialCssState(Node node) {
@@ -413,7 +417,7 @@ public abstract class NodeHelper {
         void setLabeledBy(Node node, Node labeledBy);
         Accessible getAccessible(Node node);
         void reapplyCSS(Node node);
-        void scheduleReapplyCSS(Node node);
+        void scheduleReapplyCSS(Node node, boolean requestPulse);
         boolean isInitialCssState(Node node);
         void recalculateRelativeSizeProperties(Node node, Font fontForRelativeSizes);
         boolean isTreeVisible(Node node);
@@ -431,6 +435,7 @@ public abstract class NodeHelper {
         void removeTransitionTimer(Node node, String propertyName);
         TransitionTimer findTransitionTimer(Node node, String propertyName);
         MediaQueryContext getMediaQueryContext(Node node);
+        List<String> getStyleClassOrNull(Node node);
     }
 
 }

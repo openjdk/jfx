@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -25,9 +25,15 @@
 
 package com.sun.glass.ui.mac;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -119,6 +125,7 @@ final class MacAccessible extends Accessible {
         AXMenuItemCmdGlyph(ACCELERATOR, MacVariant::createNSNumberForInt),
         AXMenuItemCmdModifiers(ACCELERATOR, MacVariant::createNSNumberForInt),
         AXMenuItemMarkChar(SELECTED, MacVariant::createNSString),
+        AXVisibleItemRange(VISIBLE_ITEM_RANGE, MacVariant::createNSValueForRange),
         AXDateTimeComponents(null, MacVariant::createNSNumberForInt),
 
         // NSAccessibilityMenuRole
@@ -861,6 +868,47 @@ final class MacAccessible extends Accessible {
         return NSAccessibilityUnignoredChildren(ids);
     }
 
+    /**
+     * Initializes descendant peers and determines whether the popup's native
+     * window should be ignored. Do not use the native accessibility hierarchy
+     * here: resolving unignored children can query the window's ignored status
+     * again before this method returns.
+     */
+    private boolean accessibilityIsPopup() {
+        Application.checkEventThread();
+        boolean popup = false;
+        Deque<MacAccessible> pending = new ArrayDeque<>();
+        Set<MacAccessible> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        pending.push(this);
+        while (!pending.isEmpty()) {
+            MacAccessible accessible = pending.pop();
+            if (!visited.add(accessible)) {
+                continue;
+            }
+            accessible.getNativeAccessible();
+            AccessibleRole role = (AccessibleRole)accessible.getAttribute(ROLE);
+            if (role == AccessibleRole.CONTEXT_MENU || role == AccessibleRole.TOOLTIP) {
+                popup = true;
+            }
+            @SuppressWarnings("unchecked")
+            ObservableList<Node> children = (ObservableList<Node>)accessible.getAttribute(CHILDREN);
+            if (children != null) {
+                for (Node child : children) {
+                    if (!child.isVisible()) {
+                        continue;
+                    }
+                    // This will ensure that the native peer of this child
+                    // and all of his descendants are initialized
+                    MacAccessible childAccessible = (MacAccessible)getAccessible(child);
+                    if (childAccessible != null) {
+                        pending.push(childAccessible);
+                    }
+                }
+            }
+        }
+        return popup;
+    }
+
     private Boolean inMenu;
     private boolean isInMenu() {
         /* This flag will be wrong if the Node is ever re-parented */
@@ -1300,6 +1348,31 @@ final class MacAccessible extends Accessible {
             return null;
         }
         Object result = getAttribute(jfxAttr);
+        if (attr == MacAttribute.NSAccessibilitySelectedRowsAttribute
+                && role == AccessibleRole.TABLE_VIEW) {
+            @SuppressWarnings("unchecked")
+            ObservableList<Node> selectedCells = (ObservableList<Node>)result;
+            Set<Node> selectedRows = new LinkedHashSet<>();
+            if (selectedCells != null) {
+                for (Node cell : selectedCells) {
+                    Accessible cellAccessible = getAccessible(cell);
+                    if (cellAccessible == null) {
+                        continue;
+                    }
+
+                    Integer rowIndex = (Integer)cellAccessible.getAttribute(ROW_INDEX);
+                    if (rowIndex == null) {
+                        continue;
+                    }
+
+                    Node row = (Node)getAttribute(ROW_AT_INDEX, rowIndex);
+                    if (row != null) {
+                        selectedRows.add(row);
+                    }
+                }
+            }
+            result = FXCollections.observableArrayList(selectedRows);
+        }
         if (result == null) {
             switch (attr) {
                 case NSAccessibilityParentAttribute: break;
@@ -1696,12 +1769,15 @@ final class MacAccessible extends Accessible {
                     if (variant != null && variant.longArray != null && variant.longArray.length > 0) {
                         long[] ids = variant.longArray;
                         ObservableList<Node> items = FXCollections.observableArrayList();
+                        AccessibleRole controlRole = (AccessibleRole)getAttribute(ROLE);
                         for (long id : ids) {
                             MacAccessible acc = GlassAccessibleToMacAccessible(id);
                             if (acc != null) {
                                 Integer index = (Integer)acc.getAttribute(INDEX);
                                 if (index != null) {
-                                    Node cell = (Node)getAttribute(ROW_AT_INDEX, index);
+                                    AccessibleAttribute itemAttribute = controlRole == AccessibleRole.LIST_VIEW
+                                            ? ITEM_AT_INDEX : ROW_AT_INDEX;
+                                    Node cell = (Node)getAttribute(itemAttribute, index);
                                     if (cell != null) {
                                         items.add(cell);
                                     }

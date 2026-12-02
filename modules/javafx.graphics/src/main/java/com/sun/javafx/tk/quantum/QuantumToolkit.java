@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2010, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -25,6 +25,7 @@
 
 package com.sun.javafx.tk.quantum;
 
+import com.sun.glass.ui.GlassPlatform;
 import javafx.application.ConditionalFeature;
 import javafx.geometry.Dimension2D;
 import javafx.scene.image.Image;
@@ -159,14 +160,12 @@ public final class QuantumToolkit extends Toolkit {
     private static Integer pulseHZ = Integer.getInteger("javafx.animation.pulse");
 
     static final boolean liveResize = ((Supplier<Boolean>) () -> {
-        boolean isSWT = "swt".equals(System.getProperty("glass.platform"));
-        String result = (PlatformUtil.isMac() || PlatformUtil.isWindows()) && !isSWT ? "true" : "false";
+        String result = (PlatformUtil.isMac() || PlatformUtil.isWindows()) && !GlassPlatform.isSWT() ? "true" : "false";
         return "true".equals(System.getProperty("javafx.live.resize", result));
     }).get();
 
     static final boolean drawInPaint = ((Supplier<Boolean>) () -> {
-        boolean isSWT = "swt".equals(System.getProperty("glass.platform"));
-        String result = PlatformUtil.isMac() && isSWT ? "true" : "false";
+        String result = PlatformUtil.isMac() && GlassPlatform.isSWT() ? "true" : "false";
         return "true".equals(System.getProperty("javafx.draw.in.paint", result));
     }).get();
 
@@ -547,6 +546,16 @@ public final class QuantumToolkit extends Toolkit {
         pulseTimer.resume();
     }
 
+    private void stopTimer() {
+        // Stop the timer in a try/catch so that an IllegalStateException won't
+        // abort toolkit shutdown.
+        try {
+            pulseTimer.stop();
+        } catch (IllegalStateException ex) {
+            ex.printStackTrace();
+        }
+    }
+
     private String pulseString() {
         return ((toolkitRunning.get() ? "T" : "t") +
                 (animationRunning.get() ? "A" : "a") +
@@ -866,7 +875,7 @@ public final class QuantumToolkit extends Toolkit {
         checkFxUserThread();
 
         // Turn off pulses so no extraneous runnables are submitted
-        pulseTimer.stop();
+        stopTimer();
 
         // We need to wait for the last frame to finish so that the renderer
         // is not running while we are shutting down glass.
@@ -889,7 +898,7 @@ public final class QuantumToolkit extends Toolkit {
 
     public void dispose() {
         if (toolkitRunning.compareAndSet(true, false)) {
-            pulseTimer.stop();
+            stopTimer();
             renderer.stopRenderer();
 
             try {
