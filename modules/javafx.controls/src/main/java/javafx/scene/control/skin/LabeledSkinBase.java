@@ -54,6 +54,7 @@ import javafx.scene.input.Mnemonic;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
+import com.sun.javafx.PlatformUtil;
 import com.sun.javafx.scene.control.LabeledHelper;
 import com.sun.javafx.scene.control.LabeledText;
 import com.sun.javafx.scene.control.behavior.MnemonicInfo;
@@ -946,7 +947,7 @@ public abstract class LabeledSkinBase<C extends Labeled> extends SkinBase<C> {
             final Labeled labeled = getSkinnable();
             String cleanText = getCleanText();
 
-            if (!com.sun.javafx.PlatformUtil.isMac()) {
+            if (!PlatformUtil.isMac()) {
                 if (mnemonicInfo != null && mnemonicInfo.getMnemonicIndex() >= 0) {
                     // If only the graphic is visible, we do not need mnemonic_underscore node
                     if (labeled.getContentDisplay() != ContentDisplay.GRAPHIC_ONLY) {
@@ -1121,7 +1122,7 @@ public abstract class LabeledSkinBase<C extends Labeled> extends SkinBase<C> {
     }
 
     private void updateMnemonicRegistration() {
-        if (com.sun.javafx.PlatformUtil.isMac()) {
+        if (PlatformUtil.isMac()) {
             return;
         }
         Control skinnable = getSkinnable();
