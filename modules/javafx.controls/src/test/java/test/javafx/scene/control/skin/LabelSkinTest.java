@@ -2227,12 +2227,12 @@ public class LabelSkinTest {
 
         List<Arguments> arguments = new ArrayList<>();
 
-        for (Boolean mnemonicParsing : listOf(true, false)) {
-            for (ContentDisplay contentDisplay : listOf(ContentDisplay.LEFT, ContentDisplay.TEXT_ONLY, ContentDisplay.GRAPHIC_ONLY)) {
-                for (String text : listOf(null, "", "xxx", "foo_bar", "test_(t)")) {
-                    for (Label graphic : listOf(null, graphicNode)) {
-                        for (Label labelFor : listOf(null, labelForNode)) {
-                            arguments.add(Arguments.of(listOf(mnemonicParsing, contentDisplay, text, graphic, labelFor).toArray()));
+        for (Boolean mnemonicParsing : Arrays.asList(true, false)) {
+            for (ContentDisplay contentDisplay : Arrays.asList(ContentDisplay.LEFT, ContentDisplay.TEXT_ONLY, ContentDisplay.GRAPHIC_ONLY)) {
+                for (String text : Arrays.asList(null, "", "xxx", "foo_bar", "test_(t)")) {
+                    for (Label graphic : Arrays.asList(null, graphicNode)) {
+                        for (Label labelFor : Arrays.asList(null, labelForNode)) {
+                            arguments.add(Arguments.of(Arrays.asList(mnemonicParsing, contentDisplay, text, graphic, labelFor).toArray()));
                         }
                     }
                 }
