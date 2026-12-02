@@ -59,7 +59,7 @@ public class FoldController implements StyledTextModel.Listener {
     private final Pane gutter;
     private CodeTextModel model;
     private Subscription sub;
-    private ArrayList<FoldRange> collapsed;
+    private ArrayList<FoldRange> collapsed; // not sorted
 
     public FoldController(VFlow vflow) {
         this.vflow = vflow;
@@ -80,6 +80,10 @@ public class FoldController implements StyledTextModel.Listener {
     }
 
     public void dispose() {
+        var m = vflow.control.getModel();
+        if (m != null) {
+            m.removeListener(this);
+        }
         if (sub != null) {
             sub.unsubscribe();
         }
@@ -133,6 +137,7 @@ public class FoldController implements StyledTextModel.Listener {
             FoldToggle t;
             if (n < children.size()) {
                 t = (FoldToggle)children.get(n);
+                t.setFolded(false);
             } else {
                 t = new FoldToggle();
                 t.addEventHandler(MouseEvent.MOUSE_CLICKED, (ev) -> {
@@ -159,6 +164,9 @@ public class FoldController implements StyledTextModel.Listener {
         if (!ch.isEdit()) {
             return;
         }
+        if (collapsed == null) {
+            return;
+        }
         int min = ch.getStart().index();
         int max = ch.getEnd().index();
         // expand if the edit is within any collapsed range
@@ -167,22 +175,18 @@ public class FoldController implements StyledTextModel.Listener {
             if (f.intersects(min, max)) {
                 collapsed.remove(i);
             }
-            if (f.start() < min) {
-                break;
-            }
         }
-        int delta = ch.getEnd().index() - ch.getStart().index() + ch.getLinesAdded();
+        int delta = ch.getLinesAdded() - (ch.getEnd().index() - ch.getStart().index());
         if (delta == 0) {
             return;
         }
         // update affected ranges
         for (int i = collapsed.size() - 1; i >= 0; i--) {
             FoldRange f = collapsed.get(i);
-            if (f.start() < min) {
-                break;
+            if (f.start() >= min) {
+                f = new FoldRange(f.start() + delta, f.end() + delta);
+                collapsed.set(i, f);
             }
-            f = new FoldRange(f.start() + delta, f.end() + delta);
-            collapsed.set(i, f);
         }
     }
 

@@ -424,7 +424,7 @@ public class CellArrangement {
           }
       }
 
-      if (start.index() >= last) {
+      if (start.index() > last) {
           // selection is below visible area
           return false;
       }
