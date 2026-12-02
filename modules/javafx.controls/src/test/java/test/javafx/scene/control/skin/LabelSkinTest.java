@@ -31,14 +31,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.sun.javafx.PlatformUtil;
 import com.sun.javafx.scene.control.behavior.MnemonicInfo;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import javafx.collections.ObservableMap;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
@@ -52,8 +51,6 @@ import javafx.scene.control.skin.LabelSkin;
 import javafx.scene.control.skin.LabelSkinBaseShim;
 import javafx.scene.control.skin.LabeledSkinBaseShim;
 import javafx.scene.effect.BlendMode;
-import javafx.scene.input.KeyCombination;
-import javafx.scene.input.Mnemonic;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
@@ -2179,44 +2176,39 @@ public class LabelSkinTest {
         checkMnemonics();
     }
 
-    @Test
-    void testMnemonics_with_same_Labeled_and_Scene() {
+    @ParameterizedTest
+    @MethodSource("provide_testMnemonics_parameters_same_root_and_target_node")
+    void testMnemonics_with_same_Labeled_and_Scene(StackPane root, boolean mnemonicParsing, ContentDisplay contentDisplay, String text, Node graphic, Node labelFor) {
+        if (labelFor != null) {
+            if (!root.getChildren().contains(labelFor)) {
+                root.getChildren().add(labelFor);
+            }
+        } else {
+            root.getChildren().removeIf(o -> o != label);
+        }
+
+        label.setMnemonicParsing(mnemonicParsing);
+        label.setContentDisplay(contentDisplay);
+        label.setText(text);
+        label.setGraphic(graphic);
+        label.setLabelFor(labelFor);
+
+        checkMnemonics();
+    }
+
+    private static Stream<Arguments> provide_testMnemonics_parameters_same_root_and_target_node() {
+        LabelSkinTest instance = new LabelSkinTest();
+        instance.setup();
         StackPane root = new StackPane();
-        root.getChildren().add(label);
-        stageLoader = new StageLoader(root);
+        root.getChildren().add(instance.label);
+        instance.stageLoader = new StageLoader(root);
 
-        StringBuilder sb = new StringBuilder();
-
-        provide_testMnemonics_parameters().forEach(a -> {
-            boolean mnemonicParsing = (boolean) a.get()[0];
-            ContentDisplay contentDisplay = (ContentDisplay) a.get()[1];
-            String text = (String) a.get()[2];
-            Node graphic = (Node) a.get()[3];
-            Node labelFor = (Node) a.get()[4];
-
-            if (labelFor != null) {
-                if (!root.getChildren().contains(labelFor)) {
-                    root.getChildren().add(labelFor);
-                }
-            } else {
-                root.getChildren().removeIf(o -> o != label);
-            }
-
-            label.setMnemonicParsing(mnemonicParsing);
-            label.setContentDisplay(contentDisplay);
-            label.setText(text);
-            label.setGraphic(graphic);
-            label.setLabelFor(labelFor);
-
-            sb.append(mnemonicParsing + ", " + contentDisplay + ", " + text + ", " + graphic + ", " + labelFor).append("\n");
-            try {
-                checkMnemonics();
-            } catch (Throwable e) {
-                // This makes it easier to identify the failed step
-                System.out.println(sb.toString());
-                throw e;
-            }
-        });
+        return provide_testMnemonics_parameters().map(a -> {
+            List<Object> list = new ArrayList<>();
+            list.add(root);
+            list.addAll(Arrays.asList(a.get()));
+            return Arguments.of(list.toArray());
+        }).onClose(instance::teardown);
     }
 
     private static Stream<Arguments> provide_testMnemonics_parameters() {
