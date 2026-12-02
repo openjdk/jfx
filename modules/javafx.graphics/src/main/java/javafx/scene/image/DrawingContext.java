@@ -70,11 +70,12 @@ import javafx.scene.transform.Affine;
  *     </tr>
  *     <tr><th colspan="3" scope="row"><a id="comm-attr">Common Rendering Attributes</a></th></tr>
  *     <tr class="rowColor">
- *         <th scope="row" class="colLast" style="width:15%">{@link #clipRect(double, double, double, double) Clip}</th>
+ *         <th scope="row" class="colLast" style="width:15%">{@link #clipRect(double, double, double, double) Clip Rectangle}, {@link #clip() Clip Path}</th>
  *         <td class="colLast" style="width:10%; text-align:center; color:#0c0">Yes</td>
  *         <td class="colLast" style="width:10%; text-align:center">No clipping</td>
  *         <td class="colLast">
- *             An intersection of clipping rectangles to which rendering is restricted.
+ *             An intersection of clipping rectangles or paths to which rendering is restricted.
+ *             The {@code GraphicsContext} supports both rectangle and path based clipping.
  *         </td>
  *     </tr>
  *     <tr class="altColor">
@@ -1384,18 +1385,12 @@ public interface DrawingContext {
      * <li>the current transform is non-invertible so that the current end
      * point of the current path cannot be untransformed for computation.</li>
      * </ul>
-     * <p>
-     * Implementations that do not support this operation will throw
-     * {@link UnsupportedOperationException}.
-     * </p>
      *
      * @param x1 the X coordinate of the first point of the arc.
      * @param y1 the Y coordinate of the first point of the arc.
      * @param x2 the X coordinate of the second point of the arc.
      * @param y2 the Y coordinate of the second point of the arc.
      * @param radius the radius of the arc in the range {0.0-positive infinity}.
-     * @throws UnsupportedOperationException if the implementation does not
-     *         support this operation
      */
     void arcTo(double x1, double y1, double x2, double y2, double radius);
 
@@ -1450,14 +1445,8 @@ public interface DrawingContext {
      * <a href="#attr-ops-table">Rendering Attributes Table</a>
      * and <b>is not affected</b> by the {@link #save()} and
      * {@link #restore()} operations.
-     * <p>
-     * Implementations that do not support this operation will throw
-     * {@link UnsupportedOperationException}.
-     * </p>
      *
      * @param svgpath the SVG Path string.
-     * @throws UnsupportedOperationException if the implementation does not
-     *         support this operation
      */
     void appendSVGPath(String svgpath);
 
