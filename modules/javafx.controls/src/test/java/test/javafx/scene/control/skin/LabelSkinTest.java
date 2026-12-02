@@ -2177,7 +2177,7 @@ public class LabelSkinTest {
     }
 
     @ParameterizedTest
-    @MethodSource("provide_testMnemonics_parameters_same_root_and_target_node")
+    @MethodSource("provide_testMnemonics_with_same_Labeled_and_Scene")
     void testMnemonics_with_same_Labeled_and_Scene(StackPane root, boolean mnemonicParsing, ContentDisplay contentDisplay, String text, Node graphic, Node labelFor) {
         if (labelFor != null) {
             if (!root.getChildren().contains(labelFor)) {
@@ -2196,7 +2196,7 @@ public class LabelSkinTest {
         checkMnemonics();
     }
 
-    private static Stream<Arguments> provide_testMnemonics_parameters_same_root_and_target_node() {
+    private static Stream<Arguments> provide_testMnemonics_with_same_Labeled_and_Scene() {
         LabelSkinTest instance = new LabelSkinTest();
         instance.setup();
         StackPane root = new StackPane();
