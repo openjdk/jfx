@@ -2121,6 +2121,8 @@ public class LabelSkinTest {
 
     @Test
     public void testMnemonics_setMnemonicParsing() {
+        stageLoader = new StageLoader(label);
+
         label.setMnemonicParsing(true);
         verifyMnemonics();
 
@@ -2133,6 +2135,7 @@ public class LabelSkinTest {
 
     @Test
     public void testMnemonics_setContentDisplay() {
+        stageLoader = new StageLoader(label);
         label.setMnemonicParsing(true);
 
         ContentDisplay originalContentDisplay = label.getContentDisplay();
@@ -2162,6 +2165,8 @@ public class LabelSkinTest {
     @ParameterizedTest
     @MethodSource("provide_testMnemonics_parameters")
     void testMnemonics_with_new_Labeled_and_Scene_each_time(boolean mnemonicParsing, ContentDisplay contentDisplay, String text, Node graphic, Node labelFor) {
+        stageLoader = new StageLoader(label);
+
         label.setMnemonicParsing(mnemonicParsing);
         label.setContentDisplay(contentDisplay);
         label.setText(text);
@@ -2180,6 +2185,8 @@ public class LabelSkinTest {
     @ParameterizedTest
     @MethodSource("provide_testMnemonics_with_same_Labeled_and_Scene")
     void testMnemonics_with_same_Labeled_and_Scene(StackPane root, boolean mnemonicParsing, ContentDisplay contentDisplay, String text, Node graphic, Node labelFor) {
+        stageLoader = new StageLoader(label);
+
         if (labelFor != null) {
             if (!root.getChildren().contains(labelFor)) {
                 root.getChildren().add(labelFor);
@@ -2245,9 +2252,6 @@ public class LabelSkinTest {
 
     private void verifyMnemonics() {
         Toolkit tk = Toolkit.getToolkit();
-        if (stageLoader == null) {
-            stageLoader = new StageLoader(label);
-        }
         tk.firePulse();
 
         Function<String, Boolean> mnemonicRegistrationChecker = character ->
