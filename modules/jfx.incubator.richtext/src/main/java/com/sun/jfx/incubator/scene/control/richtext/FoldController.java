@@ -40,19 +40,19 @@ import jfx.incubator.scene.control.richtext.model.ContentChange;
 import jfx.incubator.scene.control.richtext.model.FoldRange;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 
-/// Manages code folding logic and the visual representation: the folding gutter
-/// and a number of toggles.  The folding only applies to the `CodeArea`,
-/// even though this controller is technically a part of the common `VFlow`.
+/// Manages code folding and its visual representation:
+/// a gutter with fold toggles.
+/// Folding applies only to `CodeArea`, although this controller is a part of common `VFlow`.
 ///
 /// This controller implements the following behavior:
-/// - a left mouse click on a toggle collapses or expands the range
-/// - collapsed range displays the first line followed by a `…` decoration
-/// - existing selection that intersects the folding range is replaced by moving the caret at the end of range,
-///   unless the selection is limited to the first line
+/// - a left-click on a toggle collapses or expands the corresponding range
+/// - a collapsed range displays its first paragraph followed by an ellipsis
+/// - a selection that intersects the range is cleared, and the caret moves immediately after the range,
+///   unless the selection is confined to the first paragraph
 ///
 public class FoldController implements StyledTextModel.Listener {
 
-    /// Pseudostyle indicates the "folded" state.
+    /// Pseudo-class indicating the collapsed state.
     public static final PseudoClass COLLAPSED = PseudoClass.getPseudoClass("collapsed");
 
     private final VFlow vflow;
@@ -66,7 +66,6 @@ public class FoldController implements StyledTextModel.Listener {
         gutter = new ClippedPane("fold-gutter");
         gutter.setManaged(false);
 
-        // listen to the model changes
         sub = vflow.control.modelProperty().subscribe((m) -> {
             if (model != null) {
                 model.removeListener(this);

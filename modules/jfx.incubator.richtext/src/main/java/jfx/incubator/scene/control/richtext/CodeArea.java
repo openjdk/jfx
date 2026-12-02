@@ -153,7 +153,7 @@ public class CodeArea extends RichTextArea {
     /**
      * Determines whether the code folding UI is enabled.
      *
-     * @return the code folding enabled property
+     * @return the property that controls whether the code folding UI is enabled
      * @defaultValue false
      * @since 999 TODO
      */

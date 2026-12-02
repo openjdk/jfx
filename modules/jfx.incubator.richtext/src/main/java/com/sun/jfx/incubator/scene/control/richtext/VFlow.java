@@ -1857,7 +1857,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         }
     }
 
-    /// Deselects if selection intersects the range, moving the caret to after the folding range.
+    /// Clears the selection if it intersects the range, moving the caret immediately after the folding range.
     public void checkSelection(FoldRange f) {
         SelectionSegment sel = control.getSelection();
         if (sel == null) {

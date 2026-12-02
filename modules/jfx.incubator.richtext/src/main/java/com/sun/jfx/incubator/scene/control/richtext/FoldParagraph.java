@@ -31,7 +31,7 @@ import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
 import jfx.incubator.scene.control.richtext.model.StyledSegment;
 
-/// A "folded" paragraph that adds a little mouse-transparent [...] decoration at the end
+/// A collapsed paragraph with an ellipsis decoration appended at the end.
 ///
 public class FoldParagraph extends RichParagraph {
 
