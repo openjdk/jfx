@@ -45,8 +45,7 @@ static void surface_cleanup(AbstractSurface* surface);
 
 typedef struct _DirectBufferSurface {
     AbstractSurface super;
-    jfieldID bufferFieldID;
-    jobject dataHandle;
+    void* address;
 } DirectBufferSurface;
 
 /*
@@ -59,8 +58,7 @@ Java_com_sun_pisces_DirectBufferSurface_initialize
   (JNIEnv *env, jobject objectHandle, jint dataType, jint width, jint height)
 {
     if (surface_initialize(env, objectHandle)
-            && initializeSurfaceFieldIds(env, objectHandle))
-    {
+            && initializeSurfaceFieldIds(env, objectHandle)) {
         DirectBufferSurface* jSurface = my_malloc(DirectBufferSurface, 1);
         if (jSurface != NULL) {
             AbstractSurface* surface = &jSurface->super;
@@ -74,13 +72,19 @@ Java_com_sun_pisces_DirectBufferSurface_initialize
             surface->release = surface_release;
             surface->cleanup = surface_cleanup;
 
-            switch(surface->super.imageType){
-                case TYPE_INT_ARGB_PRE:
-                    jSurface->bufferFieldID = fieldIds[SURFACE_DATA_BUFFER];
-                    break;
-                default: //errorneous - should never happen
-                    jSurface->bufferFieldID = NULL;
+            jobject dataBuffer = (*env)->GetObjectField(env, objectHandle,
+                                                        fieldIds[SURFACE_DATA_BUFFER]);
+            void* address = dataBuffer == NULL ? NULL
+                    : (*env)->GetDirectBufferAddress(env, dataBuffer);
+
+            if (address == NULL) {
+                my_free(jSurface);
+                JNI_ThrowNew(env, "java/lang/IllegalArgumentException",
+                             "Surface is not backed by a direct buffer");
+                return;
             }
+
+            jSurface->address = address;
 
             (*env)->SetLongField(env, objectHandle, fieldIds[SURFACE_NATIVE_PTR],
                                  PointerToJLong(jSurface));
@@ -124,37 +128,12 @@ static void
 surface_acquire(AbstractSurface* abstractSurface, JNIEnv* env, jobject surfaceHandle) {
     DirectBufferSurface* surface = (DirectBufferSurface*)abstractSurface;
 
-    surface->dataHandle = (*env)->GetObjectField(env, surfaceHandle, surface->bufferFieldID);
-
-    jint width = abstractSurface->super.width;
-    jint height = abstractSurface->super.height;
-
-    if (width < 0 || height < 0) {  // note: Java side already verifies these (including size), so this is a bit redundant
-        // Set data to NULL indicating invalid width and height
-        abstractSurface->super.data = NULL;
-        surface->dataHandle = NULL;
-        JNI_ThrowNew(env, "java/lang/IllegalArgumentException", "Out of range access of buffer");
-        return;
-    }
-
-    void* data = (*env)->GetDirectBufferAddress(env, surface->dataHandle);
-
-    if (data == NULL) {
-        abstractSurface->super.data = NULL;
-        surface->dataHandle = NULL;
-        JNI_ThrowNew(env, "java/lang/IllegalArgumentException", "Surface is not backed by a direct buffer");
-        return;
-    }
-
-    abstractSurface->super.data = data;
+    abstractSurface->super.data = surface->address;
 }
 
 static void
 surface_release(AbstractSurface* abstractSurface, JNIEnv* env, jobject surfaceHandle) {
-    DirectBufferSurface* surface = (DirectBufferSurface*)abstractSurface;
-
     abstractSurface->super.data = NULL;
-    surface->dataHandle = NULL;
 }
 
 static void
