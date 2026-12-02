@@ -31,11 +31,11 @@ import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
 import jfx.incubator.scene.control.richtext.model.StyledSegment;
 
-/**
- * A "folded" paragraph that adds a little mouse-transparent [...] at the end
- */
+/// A "folded" paragraph that adds a little mouse-transparent [...] decoration at the end
+///
 public class FoldParagraph extends RichParagraph {
 
+    // visible with most themes
     private static final StyleAttributeMap GRAY = StyleAttributeMap.of(StyleAttributeMap.TEXT_COLOR, Color.gray(0.5, 0.7));
     private final RichParagraph paragraph;
     private final FoldRange fold;

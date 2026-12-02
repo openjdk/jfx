@@ -112,7 +112,7 @@ public class CodeAreaDemoPane extends BorderPane {
 
         CheckBox fatCaret = new CheckBox("fat caret");
         FX.name(fatCaret, "fatCaret");
-        fatCaret.selectedProperty().addListener((s, p, on) -> {
+        fatCaret.selectedProperty().addListener((_, _, on) -> {
             Node n = control.lookup(".caret");
             if (n != null) {
                 if (on) {
@@ -131,13 +131,13 @@ public class CodeAreaDemoPane extends BorderPane {
         ComboBox<Integer> tabSize = new ComboBox<>();
         FX.name(tabSize, "tabSize");
         tabSize.getItems().setAll(1, 2, 3, 4, 8, 16);
-        tabSize.getSelectionModel().selectedItemProperty().addListener((s, p, v) -> {
+        tabSize.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             control.setTabSize(v);
         });
 
         CheckBox customPopup = new CheckBox("custom popup menu");
         FX.name(customPopup, "customPopup");
-        customPopup.selectedProperty().addListener((s, p, v) -> {
+        customPopup.selectedProperty().addListener((_, _, v) -> {
             setCustomPopup(v);
         });
 
@@ -173,7 +173,7 @@ public class CodeAreaDemoPane extends BorderPane {
             new Insets(100),
             new Insets(5, 10, 15, 20)
         );
-        contentPadding.getSelectionModel().selectedItemProperty().addListener((s, p, v) -> {
+        contentPadding.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             control.setContentPadding(v);
         });
 
@@ -184,7 +184,7 @@ public class CodeAreaDemoPane extends BorderPane {
             5.0,
             31.415
         );
-        lineSpacing.getSelectionModel().selectedItemProperty().addListener((s, p, v) -> {
+        lineSpacing.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             setLineSpacing(v);
         });
 
@@ -199,7 +199,7 @@ public class CodeAreaDemoPane extends BorderPane {
             new NamedValue<>("Code Folding (1)", mkFoldingModel(1)),
             new NamedValue<>("Code Folding (100)", mkFoldingModel(100))
         );
-        model.getSelectionModel().selectedItemProperty().addListener((_,_,v) -> {
+        model.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             modelProperty.set(v.value());
         });
 
@@ -221,7 +221,7 @@ public class CodeAreaDemoPane extends BorderPane {
                 return null;
             }
         });
-        syntax.getSelectionModel().selectedItemProperty().addListener((s, p, v) -> {
+        syntax.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             control.setSyntaxDecorator(v);
         });
 

@@ -30,6 +30,7 @@ import java.util.List;
 import javafx.beans.property.ObjectProperty;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
+import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 import javafx.util.Subscription;
@@ -39,26 +40,31 @@ import jfx.incubator.scene.control.richtext.model.ContentChange;
 import jfx.incubator.scene.control.richtext.model.FoldRange;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 
-/// Contains code folding logic and the visuals.
+/// Manages code folding logic and the visual representation: the folding gutter
+/// and a number of toggles.  The folding only applies to the `CodeArea`,
+/// even though this controller is technically a part of the common `VFlow`.
+///
+/// This controller implements the following behavior:
+/// - a left mouse click on a toggle collapses or expands the range
+/// - collapsed range displays the first line followed by a `…` decoration
+/// - existing selection that intersects the folding range is replaced by moving the caret at the end of range,
+///   unless the selection is limited to the first line
+///
 public class FoldController implements StyledTextModel.Listener {
 
     /// Pseudostyle indicates the "folded" state.
     public static final PseudoClass COLLAPSED = PseudoClass.getPseudoClass("collapsed");
+
     private final VFlow vflow;
     private final Pane gutter;
     private CodeTextModel model;
     private Subscription sub;
     private ArrayList<FoldRange> collapsed;
 
-    // TODO alternative: pass VFlow instance instead
     public FoldController(VFlow vflow) {
         this.vflow = vflow;
         gutter = new ClippedPane("fold-gutter");
         gutter.setManaged(false);
-        // FIX 1em width does not work
-        // TODO is this needed? or percentage of font size?
-        // also, depends on the size of the toggle (both variants), unless the toggle is auto-sizing to parent
-        // setPrefWidth(13);
 
         // listen to the model changes
         sub = vflow.control.modelProperty().subscribe((m) -> {
@@ -130,13 +136,14 @@ public class FoldController implements StyledTextModel.Listener {
             } else {
                 t = new FoldToggle();
                 t.addEventHandler(MouseEvent.MOUSE_CLICKED, (ev) -> {
-                    handleToggle(t);
+                    if (ev.getButton() == MouseButton.PRIMARY) {
+                        handleToggle(t);
+                    }
                 });
                 children.add(t);
             }
             t.setRange(f);
 
-            // FIX does not fill height, don't know why
             RichUtils.layoutInArea(t, 0, c.getY(), getWidth(), c.getHeight());
             n++;
         }
@@ -152,11 +159,31 @@ public class FoldController implements StyledTextModel.Listener {
         if (!ch.isEdit()) {
             return;
         }
-        // TODO
-        IO.println(ch); // FIX
-        // if edit is within the collapsed region -> expand!
-        // if linesAdded + end.index - start.index = 0 - return (no lines updated)
-        vflow.layoutChildren();
+        int min = ch.getStart().index();
+        int max = ch.getEnd().index();
+        // expand if the edit is within any collapsed range
+        for (int i = collapsed.size() - 1; i >= 0; i--) {
+            FoldRange f = collapsed.get(i);
+            if (f.intersects(min, max)) {
+                collapsed.remove(i);
+            }
+            if (f.start() < min) {
+                break;
+            }
+        }
+        int delta = ch.getEnd().index() - ch.getStart().index() + ch.getLinesAdded();
+        if (delta == 0) {
+            return;
+        }
+        // update affected ranges
+        for (int i = collapsed.size() - 1; i >= 0; i--) {
+            FoldRange f = collapsed.get(i);
+            if (f.start() < min) {
+                break;
+            }
+            f = new FoldRange(f.start() + delta, f.end() + delta);
+            collapsed.set(i, f);
+        }
     }
 
     private void handleToggle(FoldToggle t) {
