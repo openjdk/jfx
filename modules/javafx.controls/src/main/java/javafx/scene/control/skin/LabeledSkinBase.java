@@ -1128,8 +1128,8 @@ public abstract class LabeledSkinBase<C extends Labeled> extends SkinBase<C> {
         Control skinnable = getSkinnable();
         Scene skinnableScene = skinnable.getScene();
         Node mnemonicNode = skinnable;
-        if (skinnable instanceof Label l && l.getLabelFor() != null) {
-            mnemonicNode =  l.getLabelFor();
+        if (skinnable instanceof Label label && label.getLabelFor() != null) {
+            mnemonicNode = label.getLabelFor();
         }
 
         if (mnemonic != null) {
