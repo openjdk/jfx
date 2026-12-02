@@ -2337,7 +2337,7 @@ public class LabelSkinTest {
         label.setText("test_(t)");
         tk.firePulse();
         assertEquals(expectedMnemonics, mnemonicRegistrationChecker.apply("t"), mnemonicErrorMessageSupplier.apply(expectedMnemonics));
-        assertEquals(expectedMnemonicsNode, mnemonicNodePresenceChecker.get());
+        assertFalse(mnemonicNodePresenceChecker.get());
     }
 
     /*********************************************************************
