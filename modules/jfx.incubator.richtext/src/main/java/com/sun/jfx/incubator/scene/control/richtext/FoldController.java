@@ -80,9 +80,8 @@ public class FoldController implements StyledTextModel.Listener {
     }
 
     public void dispose() {
-        var m = vflow.control.getModel();
-        if (m != null) {
-            m.removeListener(this);
+        if (model != null) {
+            model.removeListener(this);
         }
         if (sub != null) {
             sub.unsubscribe();
@@ -137,7 +136,6 @@ public class FoldController implements StyledTextModel.Listener {
             FoldToggle t;
             if (n < children.size()) {
                 t = (FoldToggle)children.get(n);
-                t.setFolded(false);
             } else {
                 t = new FoldToggle();
                 t.addEventHandler(MouseEvent.MOUSE_CLICKED, (ev) -> {
@@ -147,6 +145,8 @@ public class FoldController implements StyledTextModel.Listener {
                 });
                 children.add(t);
             }
+            boolean folded = (getCollapsedRange(f.start()) != null);
+            t.setFolded(folded);
             t.setRange(f);
 
             RichUtils.layoutInArea(t, 0, c.getY(), getWidth(), c.getHeight());
