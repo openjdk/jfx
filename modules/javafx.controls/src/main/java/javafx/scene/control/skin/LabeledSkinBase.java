@@ -948,7 +948,7 @@ public abstract class LabeledSkinBase<C extends Labeled> extends SkinBase<C> {
             String cleanText = getCleanText();
 
             if (!PlatformUtil.isMac()) {
-                if (mnemonicInfo != null && mnemonicInfo.getMnemonicIndex() >= 0) {
+                if (mnemonicInfo != null && mnemonicInfo.getMnemonicIndex() >= 0 && mnemonicInfo.getExtendedMnemonicText() == null) {
                     // If only the graphic is visible, we do not need mnemonic_underscore node
                     if (labeled.getContentDisplay() != ContentDisplay.GRAPHIC_ONLY) {
                         if (mnemonic_underscore == null) {
