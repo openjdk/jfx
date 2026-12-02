@@ -43,6 +43,19 @@ public record FoldRange(int start, int end) {
         return (index >= start) && (index <= end);
     }
 
+    /**
+     * Determines whether the two ranges intersect.
+     * @param minIndex the smallest index
+     * @param maxIndex the largest index
+     * @return true if two ranges intersect
+     */
+    public boolean intersects(int minIndex, int maxIndex) {
+        if ((start > maxIndex) || (end < minIndex)) {
+            return false;
+        }
+        return true;
+    }
+
     @Override
     public String toString() {
         return "FoldRange(" + start + "," + end + ")";

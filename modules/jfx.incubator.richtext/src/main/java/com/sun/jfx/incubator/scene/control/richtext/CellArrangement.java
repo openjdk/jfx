@@ -51,7 +51,7 @@ public class CellArrangement {
     private final int lineCount;
     private final double contentPaddingTop; // snapped
     private final double contentPaddingBottom; // snapped
-    private final HashMap<Integer,Integer> foldMap;
+    private final HashMap<Integer,Integer> foldMap; // null when no folding
     private final Origin origin;
     private int visibleCount;
     private int bottomCount;
@@ -263,13 +263,12 @@ public class CellArrangement {
      * @param high the greater model index, inclusive
      */
     private int find(double localY, int low, int high) {
-        IO.println("find " + low + " " + high);// FIX
         if (foldMap == null) {
             return binarySearch(localY, low, high);
         }
 
         // do simple linear search when folding is enabled
-        for (int i = low; i < high; i++) {
+        for (int i = low; i <= high; i++) {
             TextCell cell = getCell(i);
             if (cell == null) {
                 continue;
@@ -279,7 +278,7 @@ public class CellArrangement {
                 return i;
             }
         }
-        return low;
+        return high;
     }
 
     private int binarySearch(double localY, int low, int high) {
@@ -336,10 +335,10 @@ public class CellArrangement {
                 if (visibleCount == 0) {
                     return origin.index();
                 } else {
-                    return cells.get(visibleCount - 1).getIndex();
+                    return cells.get(visibleCount - 1).getIndex() + 1;
                 }
             } else {
-                return cells.get(bottomCount - 1).getIndex();
+                return cells.get(bottomCount - 1).getIndex() + 1;
             }
         }
     }
@@ -404,4 +403,31 @@ public class CellArrangement {
         }
         return cells.get(bottomCount - 1);
     }
+
+    /// Determines whether the selection range intersects the viewport.
+    /// Expects `start <= end`.
+    public boolean intersectsViewport(TextPos start, TextPos end) {
+      int top = origin.index();
+      if (end.index() < top) {
+          // selection is above visible area
+          return false;
+      }
+
+      int last;
+      if (foldMap == null) {
+          last = top + getVisibleCellCount();
+      } else {
+          if (visibleCount == 0) {
+              last = top;
+          } else {
+              last = cells.get(visibleCount - 1).getIndex();
+          }
+      }
+
+      if (start.index() >= last) {
+          // selection is below visible area
+          return false;
+      }
+      return true;
+  }
 }

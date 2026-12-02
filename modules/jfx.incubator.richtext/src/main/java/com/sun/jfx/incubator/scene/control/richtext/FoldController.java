@@ -161,6 +161,8 @@ public class FoldController implements StyledTextModel.Listener {
 
     private void handleToggle(FoldToggle t) {
         FoldRange f = t.getFoldRange();
+        // deselect if selection intersects the range
+        vflow.checkSelection(f);
         boolean folded = (getCollapsedRange(f.start()) != null);
         if (folded) {
             // expand
@@ -174,7 +176,5 @@ public class FoldController implements StyledTextModel.Listener {
         }
         t.setFolded(!folded);
         vflow.invalidateLayout();
-        IO.println("handleToggle " + f);// FIX
-        //vflow.layoutChildren();
     }
 }

@@ -65,6 +65,7 @@ import javafx.util.Subscription;
 import com.sun.javafx.scene.NodeHelper;
 import com.sun.jfx.incubator.scene.control.richtext.util.RichUtils;
 import jfx.incubator.scene.control.richtext.RichTextArea;
+import jfx.incubator.scene.control.richtext.SelectionSegment;
 import jfx.incubator.scene.control.richtext.SideDecorator;
 import jfx.incubator.scene.control.richtext.StyleResolver;
 import jfx.incubator.scene.control.richtext.TextPos;
@@ -87,8 +88,8 @@ import jfx.incubator.scene.control.richtext.skin.RichTextAreaSkin;
  *    └─ VFlow (Pane) .vflow
  *        ├─ left gutter (ClippedPane) .left-side
  *        ├─ fold gutter (ClippedPane) .fold-gutter
- *        │    └─ toggle wrapper (Pane) .fold-toggle-outer
- *        │         └─ fold toggle (Node) .fold-toggle
+ *        │    └─ toggle wrapper (StackPane) .fold-toggle-outer
+ *        │         └─ fold toggle (Pane) .fold-toggle
  *        ├─ right gutter (ClippedPane) .right-side
  *        ├─ vertical ScrollBar
  *        ├─ horizontal ScrollBar
@@ -510,12 +511,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             end = p;
         }
 
-        int topCellIndex = topCellIndex();
-        if (end.index() < topCellIndex) {
-            // selection is above visible area
-            return;
-        } else if (start.index() >= (topCellIndex + arrangement().getVisibleCellCount())) {
-            // selection is below visible area
+        if (!arrangement().intersectsViewport(start, end)) {
             return;
         }
 
@@ -569,7 +565,6 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
     /** in vflow.content coordinates */
     public TextPos findTextPosLocal(double localX, double localY) {
-        // TODO check with folding!
         return arrangement().findTextPos(localX - contentPaddingLeft, localY);
     }
 
@@ -1378,7 +1373,6 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
      * (up to 4 times worst case)
      */
     protected void layoutCells(boolean nestedLayout) {
-        IO.println("layoutCells");// FIX
         if (arrangement != null) {
             arrangement.removeNodesFrom(content);
             arrangement = null;
@@ -1860,6 +1854,25 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             if (foldController != null) {
                 NodeHelper.reapplyCSS(foldController.getGutter());
             }
+        }
+    }
+
+    /// Deselects if selection intersects the range, moving the caret to after the folding range.
+    public void checkSelection(FoldRange f) {
+        SelectionSegment sel = control.getSelection();
+        if (sel == null) {
+            return;
+        }
+        int min = sel.getMin().index();
+        int max = sel.getMax().index();
+        if (f.intersects(min, max)) {
+            if ((sel.getMin().index() == sel.getMax().index()) && (min == f.start())) {
+                // it's ok if selection is limited to the start of range
+                return;
+            }
+
+            TextPos p = TextPos.ofLeading(f.end() + 1, 0);
+            control.select(p);
         }
     }
 }

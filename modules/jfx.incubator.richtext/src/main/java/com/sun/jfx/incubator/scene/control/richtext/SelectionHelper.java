@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2023, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -225,9 +225,10 @@ public class SelectionHelper {
 
         if (bottom == null) {
             // TODO special handling when outside of visible area
-
-            adjust(top, topLeft, topDn, leftPadding, lineSpacing);
-            pathBuilder.addAll(top);
+            if (top != null) {
+                adjust(top, topLeft, topDn, leftPadding, lineSpacing);
+                pathBuilder.addAll(top);
+            }
         } else {
             process(bottom, this::determineBottomYLimits);
             process(bottom, this::determineBottomXLimits);
@@ -235,9 +236,10 @@ public class SelectionHelper {
             adjust(top, topLeft, topDn, leftPadding, lineSpacing);
             adjust(bottom, bottomLeft, bottomDn, leftPadding, lineSpacing);
 
-//            D.p("top", dump(top), "bottom", dump(btm)); // FIX
-//            D.p(" top: y=" + r(topUp) + ".." + r(topDn) + " x=" + r(topLeft) + ".." + r(topRight));
-//            D.p(" bot: y=" + r(bottomUp) + ".." + r(bottomDn) + " x=" + r(bottomLeft) + ".." + r(bottomRight));
+            // FIX remove later
+//            IO.println("top=" + RichUtils.dump(top) + " bottom=" + RichUtils.dump(bottom));
+//            IO.println(" top: y=" + RichUtils.r(topUp) + ".." + RichUtils.r(topDn) + " x=" + RichUtils.r(topLeft) + ".." + RichUtils.r(topRight));
+//            IO.println(" bot: y=" + RichUtils.r(bottomUp) + ".." + RichUtils.r(bottomDn) + " x=" + RichUtils.r(bottomLeft) + ".." + RichUtils.r(bottomRight));
 
             pathBuilder.addAll(top);
             generateMiddle(topLTR, bottomLTR, lineSpacing);
