@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -46,17 +46,16 @@ class LinkTask extends DefaultTask {
     }
 
     @TaskAction void compile() {
-        // Link & generate the library (.dll, .so, .dylib)
+        // Link & generate the library (.dll, .so, .dylib, .a, .lib)
         lib.getParentFile().mkdirs();
+        if (project.IS_LINUX && project.IS_STATIC_BUILD && linker == "ld") {
+            createArchiveWithLocalizedSymbols();
+            return;
+        }
         execOperations.exec { spec ->
             spec.commandLine(linker);
             if ((project.IS_LINUX) && (project.IS_STATIC_BUILD)) {
-                if (linker.equals("ld")) {
-                    spec.args("-r");
-                    spec.args("-o");
-                } else {
-                    spec.args("rcs");
-                }
+                spec.args("rcs");
                 spec.args("$lib");
             }
             // Exclude parfait files (.bc)
@@ -77,6 +76,24 @@ class LinkTask extends DefaultTask {
                           "/map:${libPrefix}.map");
                 spec.environment(project.WINDOWS_NATIVE_COMPILE_ENVIRONMENT);
             }
+        }
+    }
+
+    private void createArchiveWithLocalizedSymbols() {
+        final File mergedObject = new File(temporaryDir, "${lib.name}.o");
+        execOperations.exec { spec ->
+            spec.commandLine(linker, "-r", "-o", mergedObject);
+            // Exclude parfait files (.bc)
+            spec.args(objectDir.listFiles().sort().findAll{ !it.getAbsolutePath().endsWith(".bc") });
+            if (linkParams != null) {
+                spec.args(linkParams);
+            }
+        }
+        execOperations.exec { spec ->
+            spec.commandLine("objcopy", "--localize-hidden", mergedObject);
+        }
+        execOperations.exec { spec ->
+            spec.commandLine("ar", "rcs", lib, mergedObject);
         }
     }
 }
