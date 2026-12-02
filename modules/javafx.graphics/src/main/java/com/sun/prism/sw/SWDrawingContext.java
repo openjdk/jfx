@@ -1010,7 +1010,7 @@ public class SWDrawingContext implements DrawingContext {
             path.appendSVGPath(transform, svgpath);
         }
         catch (IllegalArgumentException | IllegalPathStateException | NoninvertibleTransformException ex) {
-            //Ignore incorrect path
+            // Ignore incorrect path
         }
     }
 

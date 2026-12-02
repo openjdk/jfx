@@ -806,12 +806,12 @@ public interface DrawingContext {
      * Implementations may throw {@link UnsupportedOperationException} when a
      * transform containing rotation or shear is set while a clip is active.
      *
-     * @param mxx the X coordinate scaling element of the 3x4 matrix
-     * @param myx the Y coordinate shearing element of the 3x4 matrix
-     * @param mxy the X coordinate shearing element of the 3x4 matrix
-     * @param myy the Y coordinate scaling element of the 3x4 matrix
-     * @param mxt the X coordinate translation element of the 3x4 matrix
-     * @param myt the Y coordinate translation element of the 3x4 matrix
+     * @param mxx the X coordinate scaling element of the 3x2 matrix
+     * @param myx the Y coordinate shearing element of the 3x2 matrix
+     * @param mxy the X coordinate shearing element of the 3x2 matrix
+     * @param myy the Y coordinate scaling element of the 3x2 matrix
+     * @param mxt the X coordinate translation element of the 3x2 matrix
+     * @param myt the Y coordinate translation element of the 3x2 matrix
      * @throws UnsupportedOperationException if a transform containing rotation
      *         or shear is set while a clip is active and the implementation does
      *         not support such clips
@@ -886,12 +886,12 @@ public interface DrawingContext {
      * Implementations may throw {@link UnsupportedOperationException} when the
      * resulting transform contains rotation or shear while a clip is active.
      *
-     * @param mxx the X coordinate scaling element of the 3x4 matrix
-     * @param myx the Y coordinate shearing element of the 3x4 matrix
-     * @param mxy the X coordinate shearing element of the 3x4 matrix
-     * @param myy the Y coordinate scaling element of the 3x4 matrix
-     * @param mxt the X coordinate translation element of the 3x4 matrix
-     * @param myt the Y coordinate translation element of the 3x4 matrix
+     * @param mxx the X coordinate scaling element of the 3x2 matrix
+     * @param myx the Y coordinate shearing element of the 3x2 matrix
+     * @param mxy the X coordinate shearing element of the 3x2 matrix
+     * @param myy the Y coordinate scaling element of the 3x2 matrix
+     * @param mxt the X coordinate translation element of the 3x2 matrix
+     * @param myt the Y coordinate translation element of the 3x2 matrix
      * @throws UnsupportedOperationException if the resulting transform contains
      *         rotation or shear while a clip is active and the implementation does
      *         not support such clips

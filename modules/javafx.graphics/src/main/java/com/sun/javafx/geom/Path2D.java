@@ -1788,7 +1788,7 @@ import java.util.Arrays;
      * specified by {@code (x2, y2)}, then the arc segments appended will
      * be segments along the circumference of a circle of the specified
      * radius touching and inscribed into the convex (interior) side of
-     * {@code p0->p1->p2}.  The path will contain a line segment (if
+     * {@code p0->p1->p2}. The path will contain a line segment (if
      * needed) to the tangent point between that circle and {@code p0->p1}
      * followed by circular arc segments to reach the tangent point between
      * the circle and {@code p1->p2} and will end with the current point at
