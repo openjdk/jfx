@@ -1858,7 +1858,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     }
 
     /// Clears the selection if it intersects the range, moving the caret immediately after the folding range.
-    public void checkSelection(FoldRange f) {
+    public void checkSelection(FoldRange f, boolean folded) {
         SelectionSegment sel = control.getSelection();
         if (sel == null) {
             return;
@@ -1871,7 +1871,14 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                 return;
             }
 
-            TextPos p = TextPos.ofLeading(f.end() + 1, 0);
+            TextPos p;
+            int ix = f.end() + 1;
+            if (!folded && (ix >= control.getDocumentEnd().index())) {
+                // avoid moving the caret inside the folded range, move to the end of the first collapsed paragraph
+                p = new TextPos(f.start(), Integer.MAX_VALUE, Integer.MAX_VALUE, false);
+            } else {
+                p = TextPos.ofLeading(ix + 1, 0);
+            }
             control.select(p);
         }
     }

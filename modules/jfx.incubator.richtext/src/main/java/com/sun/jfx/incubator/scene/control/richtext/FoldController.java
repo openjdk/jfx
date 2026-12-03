@@ -191,9 +191,9 @@ public class FoldController implements StyledTextModel.Listener {
 
     private void handleToggle(FoldToggle t) {
         FoldRange f = t.getFoldRange();
-        // deselect if selection intersects the range
-        vflow.checkSelection(f);
         boolean folded = (getCollapsedRange(f.start()) != null);
+        // move caret if selection intersects the range
+        vflow.checkSelection(f, folded);
         if (folded) {
             // expand
             collapsed.remove(f);
