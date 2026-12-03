@@ -482,17 +482,22 @@ public class TableCell<S,T> extends IndexedCell<T> {
     @Override void indexChanged(int oldIndex, int newIndex) {
         super.indexChanged(oldIndex, newIndex);
 
-        // Ideally we would just use the following two lines of code, rather
-        // than the updateItem() call beneath, but if we do this we end up with
-        // JDK-8126803 where all the columns are collapsed.
-        // itemDirty = true;
-        // requestLayout();
-        updateItem(oldIndex);
-        updateSelection();
-        updateFocus();
+        if (isEditing() && newIndex == oldIndex) {
+            // no-op
+            // Fix for JDK-8123482 - if we (needlessly) update the index whilst the
+            // cell is being edited it will no longer be in an editing state.
+            // This means that in certain (common) circumstances that it will
+            // appear that a cell is uneditable as, despite being clicked, it
+            // will not change to the editing state as a layout of VirtualFlow
+            // is immediately invoked, which forces all cells to be updated.
+        } else {
+            updateItem(oldIndex);
+            updateSelection();
+            updateFocus();
 
-        // Fix for JDK-8150525
-        updateEditing();
+            // Fix for JDK-8150525
+            updateEditing();
+        }
     }
 
     private boolean isLastVisibleColumn = false;

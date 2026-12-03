@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2012, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2012, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -291,6 +291,11 @@ public abstract class TableViewSkinBase<M, S, C extends Control, I extends Index
             @Override public void invalidated(Observable observable) {
                 ObservableList<S> oldItems = weakItemsRef.get();
                 weakItemsRef = new WeakReference<>(itemsProperty.get());
+                // New items set, so we stop the current edit.
+                // TreeTableView (Skin) is already doing that correctly.
+                if (getSkinnable() instanceof TableView<?> tableView) {
+                    tableView.edit(-1, null);
+                }
                 updateTableItems(oldItems, itemsProperty.get());
             }
         });

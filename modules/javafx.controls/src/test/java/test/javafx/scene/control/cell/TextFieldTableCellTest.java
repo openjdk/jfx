@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.scene.control.IndexedCell;
@@ -414,5 +415,52 @@ public class TextFieldTableCellTest {
         assertEquals(text, textField.getSelectedText());
         mouse.fireMouseReleased(MouseButton.SECONDARY);
         assertEquals(text, textField.getSelectedText());
+    }
+
+    @Test
+    public void testSetItemsCancelsEdit() {
+        TableView<String> tableView = showAndEditSecondRow();
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(tableView, 1, 0);
+
+        tableView.setItems(FXCollections.observableArrayList("E", "F", "G", "H"));
+
+        assertFalse(cell.isEditing());
+        assertEquals(List.of("E", "F", "G", "H"), tableView.getItems());
+    }
+
+    @Test
+    public void testSameIndexKeepsEditorText() {
+        TableView<String> tableView = showAndEditSecondRow();
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(tableView, 1, 0);
+
+        TableColumn<String, String> tc = (TableColumn<String, String>) tableView.getColumns().getFirst();
+        tc.setCellValueFactory(_ -> new ReadOnlyStringWrapper("Other"));
+        cell.updateIndex(1);
+
+        assertTrue(cell.isEditing());
+        assertEquals("X", ((TextField) cell.getGraphic()).getText());
+    }
+
+    /**
+     * Shows the rows A, B, C and D.
+     * Starts editing B and changes the text to X.
+     */
+    private TableView<String> showAndEditSecondRow() {
+        TableColumn<String, String> tc = new TableColumn<>();
+        tc.setCellValueFactory(f -> new ReadOnlyStringWrapper(f.getValue()));
+        tc.setCellFactory(TextFieldTableCell.forTableColumn());
+
+        TableView<String> tableView = new TableView<>(FXCollections.observableArrayList("A", "B", "C", "D"));
+        tc.setOnEditCommit(event -> tableView.getItems().set(event.getTablePosition().getRow(), event.getNewValue()));
+        tableView.getColumns().add(tc);
+        tableView.setEditable(true);
+
+        stageLoader = new StageLoader(tableView);
+
+        tableView.edit(1, tableView.getColumns().getFirst());
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(tableView, 1, 0);
+        assertTrue(cell.isEditing());
+        ((TextField) cell.getGraphic()).setText("X");
+        return tableView;
     }
 }

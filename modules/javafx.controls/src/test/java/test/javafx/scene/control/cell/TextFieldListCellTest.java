@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -30,17 +30,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.util.List;
+import javafx.collections.FXCollections;
+import javafx.scene.control.IndexedCell;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.cell.TextFieldListCell;
 import javafx.util.Callback;
 import javafx.util.StringConverter;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import test.com.sun.javafx.scene.control.infrastructure.StageLoader;
+import test.com.sun.javafx.scene.control.infrastructure.VirtualFlowTestUtils;
 
 public class TextFieldListCellTest {
 
     private StringConverter<Object> converter;
+    private StageLoader stageLoader;
 
     @BeforeEach
     public void setup() {
@@ -53,6 +61,13 @@ public class TextFieldListCellTest {
                 return null;
             }
         };
+    }
+
+    @AfterEach
+    public void afterEach() {
+        if (stageLoader != null) {
+            stageLoader.dispose();
+        }
     }
 
     /**************************************************************************
@@ -323,5 +338,34 @@ public class TextFieldListCellTest {
         cell.cancelEdit();
         assertFalse(cell.isEditing());
         assertNull(cell.getGraphic());
+    }
+
+    @Test
+    public void testSetItemsCancelsEdit() {
+        ListView<String> listView = showAndEditSecondRow();
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(listView, 1);
+
+        listView.setItems(FXCollections.observableArrayList("E", "F", "G", "H"));
+
+        assertFalse(cell.isEditing());
+        assertEquals(List.of("E", "F", "G", "H"), listView.getItems());
+    }
+
+    /**
+     * Shows the rows A, B, C and D.
+     * Starts editing B and changes the text to X.
+     */
+    private ListView<String> showAndEditSecondRow() {
+        ListView<String> listView = new ListView<>(FXCollections.observableArrayList("A", "B", "C", "D"));
+        listView.setEditable(true);
+        listView.setCellFactory(TextFieldListCell.forListView());
+
+        stageLoader = new StageLoader(listView);
+
+        listView.edit(1);
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(listView, 1);
+        assertTrue(cell.isEditing());
+        ((TextField) cell.getGraphic()).setText("X");
+        return listView;
     }
 }
