@@ -34,6 +34,11 @@ import java.nio.IntBuffer;
  * The pixel data is always read and written starting at element zero of the
  * provided buffer, and the buffer must therefore provide storage for at least
  * {@code width * height} elements.
+ * <p>
+ * The buffer must remain valid for the lifetime of this surface. In particular,
+ * if the buffer is backed by a {@code MemorySegment}, its {@code Arena} must
+ * not be closed while the surface is in use; doing so results in undefined
+ * behavior.
  */
 public final class DirectBufferSurface extends AbstractSurface {
 
@@ -49,8 +54,9 @@ public final class DirectBufferSurface extends AbstractSurface {
      * @param height the height, cannot be negative
      * @throws NullPointerException if {@code buffer} is {@code null}
      * @throws IllegalArgumentException if {@code dataType} is unsupported, {@code buffer} is not a direct
-     *     writable buffer in native byte order, or {@code buffer} is too small for the given {@code width}
-     *     and {@code height}
+     *     writable buffer in native byte order, {@code buffer} is too small for the given {@code width}
+     *     and {@code height}, or, on platforms that do not support unaligned access, {@code buffer}
+     *     is not aligned for {@code int} access
      */
     public DirectBufferSurface(IntBuffer buffer, int dataType, int width, int height) {
         super(width, height);

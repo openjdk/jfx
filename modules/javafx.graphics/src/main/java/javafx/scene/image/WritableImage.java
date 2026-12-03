@@ -86,6 +86,10 @@ public class WritableImage extends Image {
      * The {@code Buffer} provided by the {@code PixelBuffer} will be used
      * directly as the pixel data for this image.
      * The {@code PixelBuffer} can be shared by multiple {@code WritableImage}s.
+     * The buffer must remain valid for the lifetime of this image. In particular,
+     * if the buffer is backed by a {@code MemorySegment}, its {@code Arena} must
+     * not be closed while this image or any other image using the same
+     * {@code PixelBuffer} is in use.
      * Images constructed this way are readable using {@code Image.getPixelReader()},
      * but are not writable using {@code WritableImage.getPixelWriter()}.
      *
