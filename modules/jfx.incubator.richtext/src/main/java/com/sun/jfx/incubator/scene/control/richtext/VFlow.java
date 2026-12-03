@@ -58,6 +58,7 @@ import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
 import javafx.scene.shape.Shape;
+import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import javafx.util.Duration;
@@ -862,6 +863,12 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
             // multi-segment decorations
             cell.applyDecorations();
+
+            // folding decoration
+            if (fold != null) {
+                Font f = RichUtils.codeAreaFont(this);
+                cell.addFoldingDecoration(f);
+            }
         }
 
         if (!pa.isEmpty()) {
@@ -1337,12 +1344,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         TextCell cell = cellCache.get(modelIndex);
         if (cell == null) {
             RichParagraph rp = control.getModel().getParagraph(modelIndex);
-            FoldRange fold;
-            if ((foldController != null) && (fold = foldController.getCollapsedRange(modelIndex)) != null) {
-                rp = new FoldParagraph(rp, fold);
-            } else {
-                fold = null;
-            }
+            FoldRange fold = (foldController == null) ? null : foldController.getCollapsedRange(modelIndex);
             cell = createTextCell(modelIndex, rp, defaultInterval, fold);
             cellCache.add(cell.getIndex(), cell);
         }

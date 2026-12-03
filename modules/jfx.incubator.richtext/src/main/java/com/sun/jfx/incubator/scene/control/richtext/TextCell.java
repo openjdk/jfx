@@ -44,6 +44,7 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.PathElement;
+import javafx.scene.text.Font;
 import javafx.scene.text.HitInfo;
 import javafx.scene.text.LayoutInfo;
 import javafx.scene.text.TabStopPolicy;
@@ -558,6 +559,12 @@ public final class TextCell extends BorderPane {
             }
             decorator = null;
         }
+    }
+
+    /// Adds an ellipsis node at the end of the text to indicate code folding
+    public void addFoldingDecoration(Font f) {
+        FoldDecoration d = new FoldDecoration((TextFlow)content, f);
+        getChildren().add(d);
     }
 
     /// Decoration run spans multiple segments.

@@ -771,6 +771,7 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
             if (start.offset() == 0) {
                 int ix = cell.getIndex() - 1;
                 if (ix >= 0) {
+                    // FIX folding!
                     // end of prev line
                     return control.getParagraphEnd(ix);
                 }
