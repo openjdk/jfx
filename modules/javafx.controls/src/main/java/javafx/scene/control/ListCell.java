@@ -587,28 +587,34 @@ public class ListCell<T> extends IndexedCell<T> {
     }
 
     private void updateEditing() {
-        final int index = getIndex();
-        final ListView<T> list = getListView();
-        final int editIndex = list == null ? -1 : list.getEditingIndex();
-        final boolean editing = isEditing();
-        final boolean match = (list != null) && (index != -1) && (index == editIndex);
+        boolean editing = isEditing();
+        boolean match = matchesEditingCell();
 
         if (match && !editing) {
             startEdit();
         } else if (!match && editing) {
-            // If my index is not the one being edited then I need to cancel
-            // the edit. The tricky thing here is that as part of this call
-            // I cannot end up calling list.edit(-1) the way that the standard
-            // cancelEdit method would do. Yet, I need to call cancelEdit
-            // so that subclasses which override cancelEdit can execute. So,
-            // I have to use a kind of hacky flag workaround.
-            try {
-                // try-finally to make certain that the flag is reliably reset to true
-                updateEditingIndex = false;
-                cancelEdit();
-            } finally {
-                updateEditingIndex = true;
-            }
+            doCancelEdit();
+        }
+    }
+
+    private boolean matchesEditingCell() {
+        ListView<T> list = getListView();
+        return list != null && getIndex() != -1 && getIndex() == list.getEditingIndex();
+    }
+
+    private void doCancelEdit() {
+        // If my index is not the one being edited then I need to cancel
+        // the edit. The tricky thing here is that as part of this call
+        // I cannot end up calling list.edit(-1) the way that the standard
+        // cancelEdit method would do. Yet, I need to call cancelEdit
+        // so that subclasses which override cancelEdit can execute. So,
+        // I have to use a kind of hacky flag workaround.
+        try {
+            // try-finally to make certain that the flag is reliably reset to true
+            updateEditingIndex = false;
+            cancelEdit();
+        } finally {
+            updateEditingIndex = true;
         }
     }
 

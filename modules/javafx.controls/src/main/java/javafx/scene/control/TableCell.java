@@ -579,22 +579,24 @@ public class TableCell<S,T> extends IndexedCell<T> {
     }
 
     private void updateEditing() {
-        if (getIndex() == -1 || getTableView() == null) {
-            // JDK-8265206: must cancel edit if index changed to -1 by re-use
-            if (isEditing()) {
-                doCancelEdit();
-            }
-            return;
-        }
+        boolean editing = isEditing();
+        boolean match = matchesEditingCell();
 
-        TablePosition<S,?> editCell = getTableView().getEditingCell();
-        boolean match = match(editCell);
-
-        if (match && ! isEditing()) {
+        if (match && !editing) {
             startEdit();
-        } else if (! match && isEditing()) {
+        } else if (!match && editing) {
             doCancelEdit();
         }
+    }
+
+    private boolean matchesEditingCell() {
+        TableView<S> tv = getTableView();
+        if (tv == null || getIndex() == -1) {
+            return false;
+        }
+
+        TablePosition<S, ?> pos = tv.getEditingCell();
+        return pos != null && pos.getRow() == getIndex() && pos.getTableColumn() == getTableColumn();
     }
 
     /**
@@ -618,10 +620,6 @@ public class TableCell<S,T> extends IndexedCell<T> {
     }
 
     private boolean updateEditingIndex = true;
-
-    private boolean match(TablePosition<S,?> pos) {
-        return pos != null && pos.getRow() == getIndex() && pos.getTableColumn() == getTableColumn();
-    }
 
     private boolean isInCellSelectionMode() {
         TableView<S> tableView = getTableView();
