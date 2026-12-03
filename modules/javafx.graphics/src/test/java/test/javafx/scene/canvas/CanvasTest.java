@@ -563,6 +563,20 @@ public class CanvasTest {
     }
 
     @Test
+    public void testGCappendSVGPath_NonInvertibleTransform() {
+        gc.beginPath();
+        gc.moveTo(10, 10);
+        gc.lineTo(50, 10);
+        gc.lineTo(30, 50);
+        gc.closePath();
+        gc.scale(0, 1);
+
+        assertDoesNotThrow(() -> gc.appendSVGPath("L 60 60"));
+        assertTrue(gc.isPointInPath(30, 30));
+        assertFalse(gc.isPointInPath(60, 60));
+    }
+
+    @Test
     public void testGCapplyEffect_Null() {
         gc.applyEffect(null);
     }

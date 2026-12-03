@@ -1438,6 +1438,8 @@ public interface DrawingContext {
      * Appends an SVG Path string to the current path. If there is no current
      * path the string must then start with either type of move command.
      * A {@code null} value or incorrect SVG path will be ignored.
+     * If the current transform is non-invertible and the SVG path does not
+     * start with a move command, the operation is ignored.
      * The coordinates are transformed by the current transform as they are
      * added to the path and unaffected by subsequent changes to the transform.
      * The current path is a <a href="#path-attr">path attribute</a>

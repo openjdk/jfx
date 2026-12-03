@@ -1009,6 +1009,22 @@ public class SWDrawingContextTest {
     }
 
     @Test
+    public void appendSVGPathShouldIgnoreNonInvertibleTransform() {
+        h.context.setFill(Color.RED);
+        h.context.beginPath();
+        h.context.appendSVGPath("M 10 10 L 50 10 L 30 50 Z");
+        h.context.scale(0, 1);
+
+        assertDoesNotThrow(() -> h.context.appendSVGPath("L 60 60"));
+
+        h.context.setTransform(1, 0, 0, 1, 0, 0);
+        h.context.fill();
+
+        assertPixel(30, 30, Color.RED);  // the existing triangle is unchanged
+        assertPixel(60, 60, Color.TRANSPARENT);
+    }
+
+    @Test
     public void shouldApplyTransformImmediatelyAtPathConstruction() {
         h.context.setFill(Color.RED);
         h.context.beginPath();

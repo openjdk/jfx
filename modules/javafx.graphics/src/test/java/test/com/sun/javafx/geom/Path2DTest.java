@@ -694,6 +694,21 @@ public class Path2DTest {
     }
 
     @Test
+    void appendSVGPathShouldRejectNonInvertibleTransformForNonMoveCommand() {
+        Path2D p = new Path2D();
+
+        p.moveTo(10, 10);
+        p.lineTo(20, 10);
+
+        Affine2D tx = new Affine2D();
+        tx.setToScale(0, 1);
+
+        assertThrows(NoninvertibleTransformException.class, () -> p.appendSVGPath(tx, "L 30 20"));
+        assertEquals(20, p.getCurrentX());
+        assertEquals(10, p.getCurrentY());
+    }
+
+    @Test
     void testQuarterCircleArcTo() {
         Path2D path = new Path2D();
         path.appendSVGPath("M11.65,6.47A1.69,1.69 0 0,1 13.34,4.78");

@@ -1985,15 +1985,7 @@ import java.util.Arrays;
         if (prependMoveto && getNumCommands() > 0) {
             float[] p0 = getUntransformedCurrentPoint(tx);
 
-            if (p0 != null) {
-                p2d.moveTo(p0[0], p0[1]);
-            }
-            else {
-                // cannot untransform the current point to merge with, so do
-                // not prepend a moveTo; non-move SVG commands will then fail
-                // on the empty path
-                skipMoveto = false;
-            }
+            p2d.moveTo(p0[0], p0[1]);
         }
         else {
             skipMoveto = false;
