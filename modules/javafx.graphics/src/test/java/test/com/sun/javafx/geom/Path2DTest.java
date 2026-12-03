@@ -601,12 +601,40 @@ public class Path2DTest {
 
         Path2D p = new Path2D();
 
-        p.moveTo(10, 30);
+        p.moveTo(110, 80);
         p.arcTo(tx, 30, 30, 30, 10, 10);
         p.closePath();
 
+        PathIterator pi = p.getPathIterator(BaseTransform.IDENTITY_TRANSFORM);
+        float[] coords = new float[6];
+
+        assertFalse(pi.isDone());
+        assertEquals(PathIterator.SEG_MOVETO, pi.currentSegment(coords));
+        assertEquals(110, coords[0], 0.001);
+        assertEquals(80, coords[1], 0.001);
+
+        pi.next();
+
+        assertFalse(pi.isDone());
+        assertEquals(PathIterator.SEG_LINETO, pi.currentSegment(coords));
+        assertEquals(120, coords[0], 0.001);
+        assertEquals(80, coords[1], 0.001);
+
+        pi.next();
+
+        assertFalse(pi.isDone());
+        assertEquals(PathIterator.SEG_CUBICTO, pi.currentSegment(coords));
+        assertEquals(130, coords[4], 0.001);
+        assertEquals(70, coords[5], 0.001);
+
+        pi.next();
+
+        assertFalse(pi.isDone());
+        assertEquals(PathIterator.SEG_CLOSE, pi.currentSegment(coords));
+
         assertTrue(p.contains(124, 74));  // (24, 24) shifted by the transform
         assertFalse(p.contains(129, 79));  // (29, 29) shifted by the transform
+        assertFalse(p.contains(24, 24));  // the unchanged corner must not be present
     }
 
     @Test
