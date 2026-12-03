@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -386,6 +386,17 @@ public class TextFieldListCellTest {
         VirtualFlowTestUtils.getCell(listView, 1).updateIndex(3);
 
         assertEquals(List.of("A", "X", "C", "D"), listView.getItems());
+    }
+
+    @Test
+    public void testSetItemsCancelsEdit() {
+        ListView<String> listView = showAndEditSecondRow();
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(listView, 1);
+
+        listView.setItems(FXCollections.observableArrayList("E", "F", "G", "H"));
+
+        assertFalse(cell.isEditing());
+        assertEquals(List.of("E", "F", "G", "H"), listView.getItems());
     }
 
     @Test

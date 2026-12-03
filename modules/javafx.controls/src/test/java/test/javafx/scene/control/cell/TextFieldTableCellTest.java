@@ -477,6 +477,17 @@ public class TextFieldTableCellTest {
     }
 
     @Test
+    public void testSetItemsCancelsEdit() {
+        TableView<String> tableView = showAndEditSecondRow();
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(tableView, 1, 0);
+
+        tableView.setItems(FXCollections.observableArrayList("E", "F", "G", "H"));
+
+        assertFalse(cell.isEditing());
+        assertEquals(List.of("E", "F", "G", "H"), tableView.getItems());
+    }
+
+    @Test
     public void testRemoveRowBelowCommitsEdit() {
         TableView<String> tableView = showAndEditSecondRow();
 
