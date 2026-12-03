@@ -87,13 +87,13 @@ JNIEXPORT jlong JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1createWindow
 
     WindowContext* parent = JLONG_TO_WINDOW_CTX(owner);
 
-    WindowContext* ctx = new WindowContextTop(obj,
-            parent,
-            screen,
-            glass_mask_to_window_frame_type(mask),
-            glass_mask_to_window_type(mask),
-            glass_mask_to_wm_function(mask)
-            );
+    WindowType type = glass_mask_to_window_type(mask);
+    WindowFrameType frameType = glass_mask_to_window_frame_type(mask);
+    GdkWMFunction wmFunctions = glass_mask_to_wm_function(mask);
+
+    WindowContext* ctx = (frameType == EXTENDED)
+        ? new WindowContextExtended(obj, parent, screen, wmFunctions)
+        : new WindowContext(obj, parent, screen, frameType, type, wmFunctions);
 
     return PTR_TO_JLONG(ctx);
 }
@@ -409,8 +409,6 @@ JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1setMaximumSize
 
     WindowContext* ctx = JLONG_TO_WINDOW_CTX(ptr);
     if (w == 0 || h == 0) return JNI_FALSE;
-    if (w == -1) w = G_MAXSHORT;
-    if (h == -1) h = G_MAXSHORT;
 
     ctx->set_maximum_size(w, h);
     return JNI_TRUE;
@@ -529,6 +527,52 @@ JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_gtk_GtkWindow_isVisible
     return ctx->is_visible() ? JNI_TRUE : JNI_FALSE;
 }
 
+/*
+ * Class:     com_sun_glass_ui_gtk_GtkWindow
+ * Method:    _hasAlphaChannel
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1hasAlphaChannel
+    (JNIEnv * env, jobject obj, jlong ptr)
+{
+    (void)env;
+    (void)obj;
+
+    WindowContext* ctx = JLONG_TO_WINDOW_CTX(ptr);
+    return ctx->has_alpha_channel() ? JNI_TRUE : JNI_FALSE;
+}
+
+/*
+ * Class:     com_sun_glass_ui_gtk_GtkWindow
+ * Method:    _setShadowInsets
+ * Signature: (JIIII)V
+ */
+JNIEXPORT void JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1setShadowInsets
+    (JNIEnv * env, jobject obj, jlong ptr, jint top, jint right, jint bottom, jint left)
+{
+    (void)env;
+    (void)obj;
+
+    WindowContext* ctx = JLONG_TO_WINDOW_CTX(ptr);
+    ctx->set_shadow_extents(top, right, bottom, left);
+}
+
+/*
+ * Class:     com_sun_glass_ui_gtk_GtkWindow
+ * Method:    _hasShadow
+ * Signature: (J)Z
+ */
+JNIEXPORT jboolean JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1hasShadow
+    (JNIEnv * env, jobject obj, jlong ptr)
+{
+    (void)env;
+    (void)obj;
+
+    WindowContext* ctx = JLONG_TO_WINDOW_CTX(ptr);
+    Rectangle shadow = ctx->get_shadow_extents();
+    return (shadow.width > 0 || shadow.height > 0) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jlong JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1getNativeWindowImpl
     (JNIEnv * env, jobject obj, jlong ptr)
 {
@@ -536,13 +580,7 @@ JNIEXPORT jlong JNICALL Java_com_sun_glass_ui_gtk_GtkWindow__1getNativeWindowImp
     (void)obj;
 
     WindowContext* ctx = JLONG_TO_WINDOW_CTX(ptr);
-    GdkWindow *win = ctx->get_gdk_window();
-
-    if (win == NULL) {
-        return 0;
-    }
-
-    return GDK_WINDOW_XID(win);
+    return ctx->get_native_window();
 }
 
 } // extern "C"

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2025, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -25,8 +25,10 @@
 
 package com.sun.glass.ui.gtk;
 
+import com.sun.glass.ui.WindowShadow;
 import com.sun.javafx.application.PlatformImpl;
 import javafx.stage.StageStyle;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -35,11 +37,18 @@ import java.util.Map;
  */
 enum WindowDecorationTheme {
 
-    GNOME("WindowDecorationGnome.css"),
-    KDE("WindowDecorationKDE.css");
+    GNOME("WindowDecorationGnome.css", 15,
+          new WindowShadow.Layer(14, 5, 0, 0.15f),
+          new WindowShadow.Layer(5, 2, 0, 0.1f),
+          new WindowShadow.Layer(0, 1, 0, 0.05f)),
 
-    WindowDecorationTheme(String stylesheet) {
+    KDE("WindowDecorationKDE.css", 5,
+        new WindowShadow.Layer(48, 0, 12, 0.42f));
+
+    WindowDecorationTheme(String stylesheet, float cornerRadius, WindowShadow.Layer... shadowLayers) {
         this.stylesheet = stylesheet;
+        this.cornerRadius = cornerRadius;
+        this.shadowLayers = List.of(shadowLayers);
     }
 
     private static final String THEME_NAME_KEY = "GTK.theme_name";
@@ -54,6 +63,8 @@ enum WindowDecorationTheme {
     );
 
     private final String stylesheet;
+    private final float cornerRadius;
+    private final List<WindowShadow.Layer> shadowLayers;
 
     /**
      * Determines the best window decoration theme for the current platform theme and desktop environment.
@@ -88,5 +99,13 @@ enum WindowDecorationTheme {
         }
 
         return url.toExternalForm();
+    }
+
+    public float getCornerRadius() {
+        return cornerRadius;
+    }
+
+    public WindowShadow createShadow(float scale) {
+        return WindowShadow.create(cornerRadius, scale, shadowLayers);
     }
 }
