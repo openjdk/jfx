@@ -170,7 +170,8 @@ public class WritableImage extends Image {
      * backed by an {@link java.nio.IntBuffer} that is either a direct buffer in native byte order or backed
      * by an accessible array, which is the case for images created with the {@code (width, height)}
      * constructor. An image created from a {@link PixelBuffer} must use a pixel format of that
-     * type and a buffer of that kind.
+     * type and a buffer of that kind. On platforms that do not support unaligned access,
+     * a direct buffer must be aligned for {@code int} access.
      *
      * @implNote
      * A snapshot into this image currently replaces its pixel storage, detaching any
@@ -199,8 +200,10 @@ public class WritableImage extends Image {
      * @return the {@link DrawingContext} associated with this image, never {@code null}
      * @throws IllegalStateException if this image's pixel storage cannot back a {@code DrawingContext}:
      *     the pixel format is not {@code INT_ARGB_PRE}, the {@code IntBuffer} is neither a direct buffer
-     *     in native byte order nor backed by an accessible array, or the buffer is read-only; or if
-     *     either image dimension exceeds the maximum size supported by the implementation
+     *     in native byte order nor backed by an accessible array, the buffer is read-only, or, on
+     *     platforms that do not support unaligned access, the direct buffer is not aligned for
+     *     {@code int} access; or if either image dimension exceeds the maximum size supported by the
+     *     implementation
      * @since 28
      */
     public final DrawingContext getDrawingContext() {

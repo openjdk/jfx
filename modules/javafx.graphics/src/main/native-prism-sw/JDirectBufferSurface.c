@@ -84,6 +84,13 @@ Java_com_sun_pisces_DirectBufferSurface_initialize
                 return;
             }
 
+            if ((*env)->GetDirectBufferCapacity(env, dataBuffer) < 0) {  // -1 if unaligned access is unsupported
+                my_free(jSurface);
+                JNI_ThrowNew(env, "java/lang/IllegalArgumentException",
+                             "Surface is not backed by a direct buffer with supported alignment");
+                return;
+            }
+
             jSurface->address = address;
 
             (*env)->SetLongField(env, objectHandle, fieldIds[SURFACE_NATIVE_PTR],

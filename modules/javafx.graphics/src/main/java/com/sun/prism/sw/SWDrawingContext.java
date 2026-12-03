@@ -260,7 +260,11 @@ public class SWDrawingContext implements DrawingContext {
                 throw new IllegalStateException("direct image buffer must use native byte order");
             }
 
-            return new SWRTTexture(factory, width, height, buffer);
+            try {
+                return new SWRTTexture(factory, width, height, buffer);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalStateException("direct image buffer is not supported: " + ex.getMessage(), ex);
+            }
         }
 
         throw new IllegalStateException("image buffer must be a direct IntBuffer or an IntBuffer backed by an accessible array");
