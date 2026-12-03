@@ -4944,17 +4944,17 @@ public class TreeTableViewTest {
         }
     }
 
-    @Test public void test_rt_37853_replaceRoot() {
-        test_rt_37853(true);
+    @Test
+    public void testReplaceRootCancelsEdit() {
+        assertReplaceCancelsEdit(true);
     }
 
-    @Test public void test_rt_37853_replaceRootChildren() {
-        test_rt_37853(false);
+    @Test
+    public void testReplaceRootChildrenCancelsEdit() {
+        assertReplaceCancelsEdit(false);
     }
 
-    private int rt_37853_cancelCount;
-    private int rt_37853_commitCount;
-    public void test_rt_37853(boolean replaceRoot) {
+    private void assertReplaceCancelsEdit(boolean replaceRoot) {
         TreeTableColumn<String,String> first = new TreeTableColumn<>("first");
         first.setEditable(true);
         first.setCellFactory(TextFieldTreeTableCell.forTreeTableColumn());
@@ -4967,13 +4967,15 @@ public class TreeTableViewTest {
             treeTableView.getRoot().getChildren().add(new TreeItem<>("" + i));
         }
 
-        StageLoader sl = new StageLoader(treeTableView);
+        stageLoader = new StageLoader(treeTableView);
 
-        first.setOnEditCancel(editEvent -> rt_37853_cancelCount++);
-        first.setOnEditCommit(editEvent -> rt_37853_commitCount++);
+        AtomicInteger cancelCount = new AtomicInteger();
+        AtomicInteger commitCount = new AtomicInteger();
+        first.setOnEditCancel(_ -> cancelCount.incrementAndGet());
+        first.setOnEditCommit(_ -> commitCount.incrementAndGet());
 
-        assertEquals(0, rt_37853_cancelCount);
-        assertEquals(0, rt_37853_commitCount);
+        assertEquals(0, cancelCount.get());
+        assertEquals(0, commitCount.get());
 
         treeTableView.edit(1, first);
         assertNotNull(treeTableView.getEditingCell());
@@ -4986,10 +4988,8 @@ public class TreeTableViewTest {
                 treeTableView.getRoot().getChildren().add(new TreeItem<>("new item " + i));
             }
         }
-        assertEquals(0, rt_37853_cancelCount);
-        assertEquals(1, rt_37853_commitCount);
-
-        sl.dispose();
+        assertEquals(1, cancelCount.get());
+        assertEquals(0, commitCount.get());
     }
 
 

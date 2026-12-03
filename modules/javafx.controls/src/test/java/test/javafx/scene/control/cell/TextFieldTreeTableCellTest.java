@@ -26,6 +26,8 @@
 package test.javafx.scene.control.cell;
 
 import com.sun.javafx.tk.Toolkit;
+import java.util.List;
+import java.util.stream.Stream;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.control.IndexedCell;
 import javafx.scene.control.TextField;
@@ -426,5 +428,90 @@ public class TextFieldTreeTableCellTest {
         mouse.fireMouseReleased(MouseButton.SECONDARY);
         assertNotNull(textField.getScene());
         assertEquals(text, textField.getSelectedText());
+    }
+
+    @Test
+    public void testRemoveRowAboveCancelsEdit() {
+        TreeTableView<String> treeTableView = showAndEditSecondRow();
+
+        treeTableView.getRoot().getChildren().removeFirst();
+        Toolkit.getToolkit().firePulse();
+
+        assertEquals(List.of("B", "C", "D"), getValues(treeTableView));
+    }
+
+    @Test
+    public void testAddRowAboveCancelsEdit() {
+        TreeTableView<String> treeTableView = showAndEditSecondRow();
+
+        treeTableView.getRoot().getChildren().addFirst(new TreeItem<>("New"));
+        Toolkit.getToolkit().firePulse();
+
+        assertEquals(List.of("New", "A", "B", "C", "D"), getValues(treeTableView));
+    }
+
+    @Test
+    public void testEditOtherRowWritesIntoEditedItem() {
+        TreeTableView<String> treeTableView = showAndEditSecondRow();
+
+        treeTableView.edit(3, treeTableView.getColumns().getFirst());
+
+        assertEquals(List.of("A", "X", "C", "D"), getValues(treeTableView));
+    }
+
+    @Test
+    public void testEditNoneWritesIntoEditedItem() {
+        TreeTableView<String> treeTableView = showAndEditSecondRow();
+
+        treeTableView.edit(-1, null);
+
+        assertEquals(List.of("A", "X", "C", "D"), getValues(treeTableView));
+    }
+
+    @Test
+    public void testReusedCellWritesIntoEditedItem() {
+        TreeTableView<String> treeTableView = showAndEditSecondRow();
+
+        VirtualFlowTestUtils.getCell(treeTableView, 1, 0).updateIndex(3);
+
+        assertEquals(List.of("A", "X", "C", "D"), getValues(treeTableView));
+    }
+
+    @Test
+    public void testRemoveRowBelowCommitsEdit() {
+        TreeTableView<String> treeTableView = showAndEditSecondRow();
+
+        treeTableView.getRoot().getChildren().remove(3);
+
+        assertEquals(List.of("A", "X", "C"), getValues(treeTableView));
+    }
+
+    /**
+     * Shows the rows A, B, C and D.
+     * Starts editing B and changes the text to X.
+     */
+    private TreeTableView<String> showAndEditSecondRow() {
+        TreeTableColumn<String, String> tc = new TreeTableColumn<>();
+        tc.setCellValueFactory(f -> f.getValue().valueProperty());
+        tc.setCellFactory(TextFieldTreeTableCell.forTreeTableColumn());
+
+        TreeTableView<String> treeTableView = new TreeTableView<>(new TreeItem<>("Root"));
+        treeTableView.getColumns().add(tc);
+        treeTableView.setEditable(true);
+        treeTableView.setShowRoot(false);
+        treeTableView.getRoot().setExpanded(true);
+        Stream.of("A", "B", "C", "D").map(TreeItem::new).forEach(treeTableView.getRoot().getChildren()::add);
+
+        stageLoader = new StageLoader(treeTableView);
+
+        treeTableView.edit(1, treeTableView.getColumns().getFirst());
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(treeTableView, 1, 0);
+        assertTrue(cell.isEditing());
+        ((TextField) cell.getGraphic()).setText("X");
+        return treeTableView;
+    }
+
+    private List<String> getValues(TreeTableView<String> treeTableView) {
+        return treeTableView.getRoot().getChildren().stream().map(TreeItem::getValue).toList();
     }
 }

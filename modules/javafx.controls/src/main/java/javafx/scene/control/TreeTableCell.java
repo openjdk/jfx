@@ -316,6 +316,7 @@ public class TreeTableCell<S,T> extends IndexedCell<T> {
 
     // editing location at start of edit - fix for JDK-8187229
     private TreeTablePosition<S, T> editingCellAtStartEdit = null;
+    private TreeItem<S> itemAtStartEdit;
     // test-only
     TreeTablePosition<S, T> getEditingCellAtStartEdit() {
         return editingCellAtStartEdit;
@@ -345,6 +346,7 @@ public class TreeTableCell<S,T> extends IndexedCell<T> {
         if (!isEditing()) return;
 
         editingCellAtStartEdit = new TreeTablePosition<>(table, getIndex(), column);
+        itemAtStartEdit = getItemAtStartEditRow();
         if (column != null) {
             CellEditEvent<S, T> editEvent = new CellEditEvent<>(
                 table,
@@ -370,6 +372,7 @@ public class TreeTableCell<S,T> extends IndexedCell<T> {
         // call cancelEdit(), resulting in both commit and cancel events being
         // fired (as identified in JDK-8124615)
         super.commitEdit(newValue);
+        itemAtStartEdit = null;
 
         final TreeTableView<S> table = getTreeTableView();
         boolean tableShouldRequestFocus = false;
@@ -416,6 +419,7 @@ public class TreeTableCell<S,T> extends IndexedCell<T> {
         if (!isEditing()) return;
 
         super.cancelEdit();
+        itemAtStartEdit = null;
 
         final TreeTableView<S> table = getTreeTableView();
         if (table != null) {
@@ -479,11 +483,10 @@ public class TreeTableCell<S,T> extends IndexedCell<T> {
             // will not change to the editing state as a layout of VirtualFlow
             // is immediately invoked, which forces all cells to be updated.
         } else {
-            // Ideally we would just use the following two lines of code, rather
-            // than the updateItem() call beneath, but if we do this we end up with
-            // JDK-8126803 where all the columns are collapsed.
-            // itemDirty = true;
-            // requestLayout();
+            // The edit must be stopped before the editor is updated with the new item.
+            if (isEditing()) {
+                updateEditing();
+            }
             updateItem(oldIndex);
             updateSelection();
             updateFocus();
@@ -597,11 +600,29 @@ public class TreeTableCell<S,T> extends IndexedCell<T> {
         // I have to use a kind of hacky flag workaround.
         try {
             updateEditingIndex = false;
-            stopEdit();
+            if (isEditingItemInPlace()) {
+                stopEdit();
+            } else {
+                // The rows changed during the edit, so the edited item is not in this row anymore.
+                cancelEdit();
+            }
         } finally {
             updateEditingIndex = true;
         }
     }
+
+    private TreeItem<S> getItemAtStartEditRow() {
+        TreeTableView<S> table = getTreeTableView();
+        if (table == null || editingCellAtStartEdit == null) {
+            return null;
+        }
+        return table.getTreeItem(editingCellAtStartEdit.getRow());
+    }
+
+    private boolean isEditingItemInPlace() {
+        return getItemAtStartEditRow() == itemAtStartEdit;
+    }
+
     private boolean updateEditingIndex = true;
 
     private boolean match(TreeTablePosition pos) {
