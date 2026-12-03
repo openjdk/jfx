@@ -125,21 +125,31 @@ public class TextAreaBehaviorTest extends TextInputControlTestBase<TextArea> {
 
     @Test
     @Override
-    public void testDoubleClickWithSpecialChars() { super.testDoubleClickWithSpecialChars(); }
+    public void testDoubleClickWithSpecialChars() {
+        super.testDoubleClickWithSpecialChars();
+    }
 
     @Test
     @Override
-    public void testDoubleClickOnLeadingChar() { super.testDoubleClickOnLeadingChar(); }
+    public void testDoubleClickOnLeadingChar() {
+        super.testDoubleClickOnLeadingChar();
+    }
 
     @Test
     @Override
-    public void testDoubleClickAfterNoBreakSpace() { super.testDoubleClickAfterNoBreakSpace(); }
+    public void testDoubleClickAfterNoBreakSpace() {
+        super.testDoubleClickAfterNoBreakSpace();
+    }
 
     @Test
     @Override
-    public void testDoubleClickAfterFigureSpace() { super.testDoubleClickAfterFigureSpace(); }
+    public void testDoubleClickAfterFigureSpace() {
+        super.testDoubleClickAfterFigureSpace();
+    }
 
     @Test
     @Override
-    public void testDoubleClickAfterNarrowNoBreakSpace() { super.testDoubleClickAfterNarrowNoBreakSpace(); }
+    public void testDoubleClickAfterNarrowNoBreakSpace() {
+        super.testDoubleClickAfterNarrowNoBreakSpace();
+    }
 }

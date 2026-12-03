@@ -663,14 +663,13 @@ public abstract class TextInputControlBehavior<T extends TextInputControl> exten
         if (pos == 0) {
             atWordStart = true;
         } else if (pos < textInputControl.getLength()) {
-            String text = textInputControl.getText();
             atWordStart = isWordSeparatingSpace(pos - 1) && !isWordSeparatingSpace(pos);
         }
         return atWordStart;
     }
 
     private boolean isWordSeparatingSpace(int pos) {
-        char ch = textInputControl.getText().charAt(pos);
+        char ch = textInputControl.getText(pos, pos + 1).charAt(0);
         return Character.isWhitespace(ch) || Character.isSpaceChar(ch);
     }
 
