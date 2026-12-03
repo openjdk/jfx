@@ -29,19 +29,30 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.sun.javafx.tk.Toolkit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+import javafx.scene.control.IndexedCell;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.cell.TextFieldTreeCell;
 import javafx.util.Callback;
 import javafx.util.StringConverter;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import test.com.sun.javafx.scene.control.infrastructure.StageLoader;
+import test.com.sun.javafx.scene.control.infrastructure.VirtualFlowTestUtils;
 
 public class TextFieldTreeCellTest {
 
     private StringConverter<Object> converter;
+    private StageLoader stageLoader;
 
     @BeforeEach
     public void setup() {
@@ -54,6 +65,13 @@ public class TextFieldTreeCellTest {
                 return null;
             }
         };
+    }
+
+    @AfterEach
+    public void afterEach() {
+        if (stageLoader != null) {
+            stageLoader.dispose();
+        }
     }
 
     /**************************************************************************
@@ -328,5 +346,115 @@ public class TextFieldTreeCellTest {
         cell.cancelEdit();
         assertFalse(cell.isEditing());
         assertNull(cell.getGraphic());
+    }
+
+    @Test
+    public void testRemoveRowAboveCancelsEdit() {
+        TreeView<String> treeView = showAndEditSecondRow();
+
+        treeView.getRoot().getChildren().removeFirst();
+        Toolkit.getToolkit().firePulse();
+
+        assertEquals(List.of("B", "C", "D"), getValues(treeView));
+    }
+
+    @Test
+    public void testAddRowAboveCancelsEdit() {
+        TreeView<String> treeView = showAndEditSecondRow();
+
+        treeView.getRoot().getChildren().addFirst(new TreeItem<>("New"));
+        Toolkit.getToolkit().firePulse();
+
+        assertEquals(List.of("New", "A", "B", "C", "D"), getValues(treeView));
+    }
+
+    @Test
+    public void testEditOtherRowWritesIntoEditedItem() {
+        TreeView<String> treeView = showAndEditSecondRow();
+
+        treeView.edit(treeView.getTreeItem(3));
+
+        assertEquals(List.of("A", "X", "C", "D"), getValues(treeView));
+    }
+
+    @Test
+    public void testEditNoneWritesIntoEditedItem() {
+        TreeView<String> treeView = showAndEditSecondRow();
+
+        treeView.edit(null);
+
+        assertEquals(List.of("A", "X", "C", "D"), getValues(treeView));
+    }
+
+    @Test
+    public void testReusedCellWritesIntoEditedItem() {
+        TreeView<String> treeView = showAndEditSecondRow();
+
+        VirtualFlowTestUtils.getCell(treeView, 1).updateIndex(3);
+
+        assertEquals(List.of("A", "X", "C", "D"), getValues(treeView));
+    }
+
+    @Test
+    public void testRemoveRowBelowCommitsEdit() {
+        TreeView<String> treeView = showAndEditSecondRow();
+
+        treeView.getRoot().getChildren().remove(3);
+
+        assertEquals(List.of("A", "X", "C"), getValues(treeView));
+    }
+
+    @Test
+    public void testReusedCellCommitsEditedTreeItem() {
+        TreeView<String> treeView = showAndEditSecondRow();
+        TreeItem<String> editedItem = treeView.getTreeItem(1);
+        List<TreeView.EditEvent<String>> events = new ArrayList<>();
+        treeView.addEventHandler(TreeView.<String>editCommitEvent(), events::add);
+
+        VirtualFlowTestUtils.getCell(treeView, 1).updateIndex(3);
+
+        assertEquals(1, events.size());
+        assertSame(editedItem, events.getFirst().getTreeItem());
+        assertEquals("B", events.getFirst().getOldValue());
+        assertEquals("X", events.getFirst().getNewValue());
+    }
+
+    @Test
+    public void testRemoveEditedTreeItemCancelsEdit() {
+        TreeView<String> treeView = showAndEditSecondRow();
+        TreeItem<String> editedItem = treeView.getTreeItem(1);
+        List<TreeView.EditEvent<String>> cancelEvents = new ArrayList<>();
+        treeView.addEventHandler(TreeView.<String>editCancelEvent(), cancelEvents::add);
+
+        treeView.getRoot().getChildren().remove(1);
+
+        assertEquals(1, cancelEvents.size());
+        assertSame(editedItem, cancelEvents.getFirst().getTreeItem());
+        assertEquals("B", editedItem.getValue());
+    }
+
+    /**
+     * Shows the rows A, B, C and D.
+     * Starts editing B and changes the text to X.
+     */
+    private TreeView<String> showAndEditSecondRow() {
+        TreeView<String> treeView = new TreeView<>(new TreeItem<>("Root"));
+        treeView.setEditable(true);
+        treeView.setShowRoot(false);
+        treeView.getRoot().setExpanded(true);
+        treeView.setCellFactory(TextFieldTreeCell.forTreeView());
+        Stream.of("A", "B", "C", "D").map(TreeItem::new).forEach(treeView.getRoot().getChildren()::add);
+
+        stageLoader = new StageLoader(treeView);
+
+        treeView.edit(treeView.getTreeItem(1));
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(treeView, 1);
+        assertTrue(cell.isEditing());
+        ((TextField) cell.getGraphic()).setText("X");
+        return treeView;
+    }
+
+    private List<String> getValues(TreeView<String> treeView) {
+        return treeView.getRoot().getChildren().stream().map(TreeItem::getValue).toList();
     }
 }
