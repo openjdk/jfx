@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -195,6 +195,11 @@ public class DWGlyph implements Glyph {
         ID2D1Brush brush = target.CreateSolidColorBrush(BLACK);
         if (!lcd) {
             target.SetTextAntialiasMode(OS.D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        } else {
+            // This only happens when the DirectWrite calls in
+            // getLCDMask fail. We use CLEARTYPE to ensure we get
+            // three mask values per pixel.
+            target.SetTextAntialiasMode(OS.D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
         }
         target.DrawGlyphRun(pt, run, brush, OS.DWRITE_MEASURING_MODE_NATURAL);
         int hr = target.EndDraw();
@@ -260,9 +265,10 @@ public class DWGlyph implements Glyph {
     IDWriteGlyphRunAnalysis createAnalysis(float x, float y) {
         if (run.fontFace == 0) return null;
         IDWriteFactory factory = DWFactory.getDWriteFactory();
-        int renderingMode = DWFontStrike.SUBPIXEL_Y ?
-                            OS.DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC :
-                            OS.DWRITE_RENDERING_MODE_NATURAL;
+        int renderingMode = OS.DWRITE_RENDERING_MODE_NATURAL;
+        if (DWFontStrike.SUBPIXEL_Y || DWFontStrike.SYMMETRIC_GLYPHS) {
+            renderingMode = OS.DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC;
+        }
         int measuringMode = OS.DWRITE_MEASURING_MODE_NATURAL;
         DWRITE_MATRIX matrix = strike.matrix; /* can be null */
         float dpi = 1;  /* Assumes WICBitmap has 96 dpi */
@@ -299,7 +305,12 @@ public class DWGlyph implements Glyph {
         prop.usage = OS.D2D1_RENDER_TARGET_USAGE_NONE;
         prop.minLevel = OS.D2D1_FEATURE_LEVEL_DEFAULT;
         ID2D1Factory factory = DWFactory.getD2DFactory();
-        return factory.CreateWicBitmapRenderTarget(bitmap, prop);
+        var target = factory.CreateWicBitmapRenderTarget(bitmap, prop);
+        if (DWFontStrike.SYMMETRIC_GLYPHS && target != null) {
+            IDWriteFactory dwFactory = DWFactory.getDWriteFactory();
+            target.SetTextRenderingMode(dwFactory, OS.DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC);
+        }
+        return target;
     }
 
     @Override
