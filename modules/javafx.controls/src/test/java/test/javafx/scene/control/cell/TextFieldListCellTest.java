@@ -351,6 +351,24 @@ public class TextFieldListCellTest {
         assertEquals(List.of("E", "F", "G", "H"), listView.getItems());
     }
 
+    @Test
+    public void testEditIsCancelledBeforeItemIsCleared() {
+        ListView<String> listView = new ListView<>(FXCollections.observableArrayList("A"));
+        listView.setEditable(true);
+        TextFieldListCell<String> cell = new TextFieldListCell<>();
+        cell.updateListView(listView);
+        cell.updateIndex(0);
+
+        cell.startEdit();
+        assertTrue(cell.isEditing());
+
+        cell.updateIndex(-1);
+
+        assertFalse(cell.isEditing());
+        assertNull(cell.getText());
+        assertNull(cell.getGraphic());
+    }
+
     /**
      * Shows the rows A, B, C and D.
      * Starts editing B and changes the text to X.

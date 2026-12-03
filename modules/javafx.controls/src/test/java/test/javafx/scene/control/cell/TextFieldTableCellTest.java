@@ -441,6 +441,28 @@ public class TextFieldTableCellTest {
         assertEquals("X", ((TextField) cell.getGraphic()).getText());
     }
 
+    @Test
+    public void testEditIsCancelledBeforeItemIsCleared() {
+        TableColumn<String, String> tc = new TableColumn<>();
+        tc.setCellValueFactory(f -> new ReadOnlyStringWrapper(f.getValue()));
+        TableView<String> tableView = new TableView<>(FXCollections.observableArrayList("A"));
+        tableView.getColumns().add(tc);
+        tableView.setEditable(true);
+        TextFieldTableCell<String, String> cell = new TextFieldTableCell<>();
+        cell.updateTableView(tableView);
+        cell.updateTableColumn(tc);
+        cell.updateIndex(0);
+
+        cell.startEdit();
+        assertTrue(cell.isEditing());
+
+        cell.updateIndex(-1);
+
+        assertFalse(cell.isEditing());
+        assertNull(cell.getText());
+        assertNull(cell.getGraphic());
+    }
+
     /**
      * Shows the rows A, B, C and D.
      * Starts editing B and changes the text to X.

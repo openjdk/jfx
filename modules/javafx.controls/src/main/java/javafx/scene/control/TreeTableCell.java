@@ -479,11 +479,10 @@ public class TreeTableCell<S,T> extends IndexedCell<T> {
             // will not change to the editing state as a layout of VirtualFlow
             // is immediately invoked, which forces all cells to be updated.
         } else {
-            // Ideally we would just use the following two lines of code, rather
-            // than the updateItem() call beneath, but if we do this we end up with
-            // JDK-8126803 where all the columns are collapsed.
-            // itemDirty = true;
-            // requestLayout();
+            // The edit must be canceled before the cell is updated with the new item.
+            if (isEditing()) {
+                updateEditing();
+            }
             updateItem(oldIndex);
             updateSelection();
             updateFocus();
