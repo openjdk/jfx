@@ -1414,7 +1414,7 @@ public class SWDrawingContext implements DrawingContext {
                 case ROUND -> BasicStroke.JOIN_ROUND;
                 case MITER -> BasicStroke.JOIN_MITER;
             },
-            (float)miterLimit,
+            (float)Math.max(1.0, miterLimit),
             scaleDashes(widthScale),
             (float)(lineDashOffset * widthScale)
         );

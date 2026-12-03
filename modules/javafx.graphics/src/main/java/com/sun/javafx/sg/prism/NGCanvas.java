@@ -782,7 +782,7 @@ public class NGCanvas extends NGNode {
     private BasicStroke getStroke() {
         if (stroke == null) {
             stroke = new BasicStroke(linewidth, linecap, linejoin,
-                                     miterlimit, dashes, dashOffset);
+                                     Math.max(1f, miterlimit), dashes, dashOffset);
         }
         return stroke;
     }

@@ -408,6 +408,15 @@ public class SWDrawingContextTest {
     }
 
     @Test
+    public void shouldStrokeWithMiterLimitBelowOne() {
+        h.context.setLineJoin(StrokeLineJoin.MITER);
+        h.context.setMiterLimit(0.5);
+
+        assertEquals(0.5, h.context.getMiterLimit());
+        assertDoesNotThrow(() -> h.context.strokeLine(10, 10, 30, 10));
+    }
+
+    @Test
     public void shouldGetAndSetLineDashes() {
         assertNull(h.context.getLineDashes());
 
