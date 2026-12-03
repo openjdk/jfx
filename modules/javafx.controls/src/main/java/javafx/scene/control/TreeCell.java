@@ -353,6 +353,7 @@ public class TreeCell<T> extends IndexedCell<T> {
      **************************************************************************/
     // treeItem at time of startEdit - fix for JDK-8267094
     private TreeItem<T> treeItemAtStartEdit;
+    private int indexAtStartEdit;
 
     /** {@inheritDoc} */
     @Override public void startEdit() {
@@ -379,6 +380,7 @@ public class TreeCell<T> extends IndexedCell<T> {
         if (!isEditing()) return;
 
         treeItemAtStartEdit = getTreeItem();
+        indexAtStartEdit = getIndex();
          // Inform the TreeView of the edit starting.
         if (tree != null) {
             tree.fireEvent(new TreeView.EditEvent<>(tree,
@@ -401,8 +403,9 @@ public class TreeCell<T> extends IndexedCell<T> {
         // call cancelEdit(), resulting in both commit and cancel events being
         // fired (as identified in JDK-8124615)
         super.commitEdit(newValue);
+        TreeItem<T> editingItem = treeItemAtStartEdit;
+        treeItemAtStartEdit = null;
 
-        final TreeItem<T> treeItem = getTreeItem();
         final TreeView<T> tree = getTreeView();
         boolean treeShouldRequestFocus = false;
 
@@ -417,7 +420,7 @@ public class TreeCell<T> extends IndexedCell<T> {
             // Inform the TreeView of the edit being ready to be committed.
             tree.fireEvent(new TreeView.EditEvent<>(tree,
                     TreeView.<T>editCommitEvent(),
-                    treeItem,
+                    editingItem,
                     getItem(),
                     newValue));
         }
@@ -436,7 +439,6 @@ public class TreeCell<T> extends IndexedCell<T> {
                 tree.requestFocus();
             }
         }
-        treeItemAtStartEdit = null;
     }
 
     /** {@inheritDoc} */
@@ -446,9 +448,10 @@ public class TreeCell<T> extends IndexedCell<T> {
         TreeView<T> tree = getTreeView();
 
         super.cancelEdit();
+        TreeItem<T> editingItem = treeItemAtStartEdit;
+        treeItemAtStartEdit = null;
 
         if (tree != null) {
-            TreeItem<T> editingItem = treeItemAtStartEdit;
             T value = editingItem != null ? editingItem.getValue() : null;
 
             // reset the editing index on the TreeView
@@ -466,7 +469,6 @@ public class TreeCell<T> extends IndexedCell<T> {
                     value,
                     null));
         }
-        treeItemAtStartEdit = null;
     }
 
     /** {@inheritDoc} */
@@ -495,6 +497,10 @@ public class TreeCell<T> extends IndexedCell<T> {
             // will not change to the editing state as a layout of VirtualFlow
             // is immediately invoked, which forces all cells to be updated.
         } else {
+            // The edit must be stopped before the editor is updated with the new item.
+            if (isEditing()) {
+                updateEditing();
+            }
             updateItem(oldIndex);
             updateSelection();
             updateFocus();
@@ -586,7 +592,7 @@ public class TreeCell<T> extends IndexedCell<T> {
     private void updateEditing() {
         final int index = getIndex();
         final TreeView<T> tree = getTreeView();
-        final TreeItem<T> treeItem = getTreeItem();
+        final TreeItem<T> treeItem = tree == null ? null : tree.getTreeItem(index);
         final TreeItem<T> editItem = tree == null ? null : tree.getEditingItem();
         final boolean editing = isEditing();
 
@@ -622,10 +628,27 @@ public class TreeCell<T> extends IndexedCell<T> {
         // I have to use a kind of hacky flag workaround.
         try {
             updateEditingIndex = false;
-            stopEdit();
+            if (isEditingItemInPlace()) {
+                stopEdit();
+            } else {
+                // The rows changed during the edit, so the edited item is not in this row anymore.
+                cancelEdit();
+            }
         } finally {
             updateEditingIndex = true;
         }
+    }
+
+    private TreeItem<T> getItemAtStartEditIndex() {
+        TreeView<T> tree = getTreeView();
+        if (tree == null) {
+            return null;
+        }
+        return tree.getTreeItem(indexAtStartEdit);
+    }
+
+    private boolean isEditingItemInPlace() {
+        return getItemAtStartEditIndex() == treeItemAtStartEdit;
     }
 
 
