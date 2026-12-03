@@ -1286,9 +1286,8 @@ public class ListViewTest {
         assertEquals(0, sm.getSelectedItems().size());
     }
 
-    private int rt_37853_cancelCount;
-    private int rt_37853_commitCount;
-    @Test public void test_rt_37853() {
+    @Test
+    public void testClearItemsCancelsEdit() {
         listView.setCellFactory(TextFieldListCell.forListView());
         listView.setEditable(true);
 
@@ -1296,22 +1295,22 @@ public class ListViewTest {
             listView.getItems().add("" + i);
         }
 
-        StageLoader sl = new StageLoader(listView);
+        stageLoader = new StageLoader(listView);
 
-        listView.setOnEditCancel(editEvent -> rt_37853_cancelCount++);
-        listView.setOnEditCommit(editEvent -> rt_37853_commitCount++);
+        AtomicInteger cancelCount = new AtomicInteger();
+        AtomicInteger commitCount = new AtomicInteger();
+        listView.setOnEditCancel(_ -> cancelCount.incrementAndGet());
+        listView.setOnEditCommit(_ -> commitCount.incrementAndGet());
 
-        assertEquals(0, rt_37853_cancelCount);
-        assertEquals(0, rt_37853_commitCount);
+        assertEquals(0, cancelCount.get());
+        assertEquals(0, commitCount.get());
 
         listView.edit(1);
-        assertNotNull(listView.getEditingIndex());
+        assertEquals(1, listView.getEditingIndex());
 
         listView.getItems().clear();
-        assertEquals(0, rt_37853_cancelCount);
-        assertEquals(1, rt_37853_commitCount);
-
-        sl.dispose();
+        assertEquals(1, cancelCount.get());
+        assertEquals(0, commitCount.get());
     }
 
     @Test

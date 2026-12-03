@@ -335,6 +335,10 @@ public class ListCell<T> extends IndexedCell<T> {
             // will not change to the editing state as a layout of VirtualFlow
             // is immediately invoked, which forces all cells to be updated.
         } else {
+            // The edit must be stopped before the editor is updated with the new item.
+            if (isEditing()) {
+                updateEditing();
+            }
             updateItem(oldIndex);
             updateSelection();
             updateFocus();
@@ -386,6 +390,7 @@ public class ListCell<T> extends IndexedCell<T> {
      **************************************************************************/
     // index at time of startEdit - fix for JDK-8165214
     private int indexAtStartEdit;
+    private T itemAtStartEdit;
 
     /** {@inheritDoc} */
     @Override public void startEdit() {
@@ -403,6 +408,7 @@ public class ListCell<T> extends IndexedCell<T> {
         if (!isEditing()) return;
 
         indexAtStartEdit = getIndex();
+        itemAtStartEdit = getItemAtStartEditIndex();
          // Inform the ListView of the edit starting.
         if (list != null) {
             list.fireEvent(new ListView.EditEvent<>(list,
@@ -425,6 +431,7 @@ public class ListCell<T> extends IndexedCell<T> {
         // call cancelEdit(), resulting in both commit and cancel events being
         // fired (as identified in JDK-8124615)
         super.commitEdit(newValue);
+        itemAtStartEdit = null;
 
         ListView<T> list = getListView();
         boolean listShouldRequestFocus = false;
@@ -441,7 +448,7 @@ public class ListCell<T> extends IndexedCell<T> {
             list.fireEvent(new ListView.EditEvent<>(list,
                     ListView.<T>editCommitEvent(),
                     newValue,
-                    list.getEditingIndex()));
+                    indexAtStartEdit));
         }
 
         // Update the item within this cell, so that it represents the new value
@@ -468,6 +475,7 @@ public class ListCell<T> extends IndexedCell<T> {
         if (! isEditing()) return;
 
         super.cancelEdit();
+        itemAtStartEdit = null;
 
         // Inform the ListView of the edit being cancelled.
         ListView<T> list = getListView();
@@ -582,6 +590,27 @@ public class ListCell<T> extends IndexedCell<T> {
         setFocused(fm.isFocused(index));
     }
 
+    private T getItemAtStartEditIndex() {
+        ListView<T> list = getListView();
+        if (list == null) {
+            return null;
+        }
+
+        List<T> items = list.getItems();
+        if (items == null) {
+            return null;
+        }
+
+        if (indexAtStartEdit >= 0 && indexAtStartEdit < items.size()) {
+            return items.get(indexAtStartEdit);
+        }
+        return null;
+    }
+
+    private boolean isEditingItemInPlace() {
+        return getItemAtStartEditIndex() == itemAtStartEdit;
+    }
+
     private void updateEditing() {
         final int index = getIndex();
         final ListView<T> list = getListView();
@@ -609,7 +638,12 @@ public class ListCell<T> extends IndexedCell<T> {
         // I have to use a kind of hacky flag workaround.
         try {
             updateEditingIndex = false;
-            stopEdit();
+            if (isEditingItemInPlace()) {
+                stopEdit();
+            } else {
+                // The rows changed during the edit, so the edited item is not in this row anymore.
+                cancelEdit();
+            }
         } finally {
             updateEditingIndex = true;
         }

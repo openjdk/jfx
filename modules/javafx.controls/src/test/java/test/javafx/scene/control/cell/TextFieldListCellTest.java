@@ -30,17 +30,26 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.sun.javafx.tk.Toolkit;
+import java.util.List;
+import javafx.collections.FXCollections;
+import javafx.scene.control.IndexedCell;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.cell.TextFieldListCell;
 import javafx.util.Callback;
 import javafx.util.StringConverter;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import test.com.sun.javafx.scene.control.infrastructure.StageLoader;
+import test.com.sun.javafx.scene.control.infrastructure.VirtualFlowTestUtils;
 
 public class TextFieldListCellTest {
 
     private StringConverter<Object> converter;
+    private StageLoader stageLoader;
 
     @BeforeEach
     public void setup() {
@@ -53,6 +62,13 @@ public class TextFieldListCellTest {
                 return null;
             }
         };
+    }
+
+    @AfterEach
+    public void afterEach() {
+        if (stageLoader != null) {
+            stageLoader.dispose();
+        }
     }
 
     /**************************************************************************
@@ -323,5 +339,79 @@ public class TextFieldListCellTest {
         cell.cancelEdit();
         assertFalse(cell.isEditing());
         assertNull(cell.getGraphic());
+    }
+
+    @Test
+    public void testRemoveRowAboveCancelsEdit() {
+        ListView<String> listView = showAndEditSecondRow();
+
+        listView.getItems().removeFirst();
+        Toolkit.getToolkit().firePulse();
+
+        assertEquals(List.of("B", "C", "D"), listView.getItems());
+    }
+
+    @Test
+    public void testAddRowAboveCancelsEdit() {
+        ListView<String> listView = showAndEditSecondRow();
+
+        listView.getItems().addFirst("New");
+        Toolkit.getToolkit().firePulse();
+
+        assertEquals(List.of("New", "A", "B", "C", "D"), listView.getItems());
+    }
+
+    @Test
+    public void testEditOtherRowWritesIntoEditedItem() {
+        ListView<String> listView = showAndEditSecondRow();
+
+        listView.edit(3);
+
+        assertEquals(List.of("A", "X", "C", "D"), listView.getItems());
+    }
+
+    @Test
+    public void testEditNoneWritesIntoEditedItem() {
+        ListView<String> listView = showAndEditSecondRow();
+
+        listView.edit(-1);
+
+        assertEquals(List.of("A", "X", "C", "D"), listView.getItems());
+    }
+
+    @Test
+    public void testReusedCellWritesIntoEditedItem() {
+        ListView<String> listView = showAndEditSecondRow();
+
+        VirtualFlowTestUtils.getCell(listView, 1).updateIndex(3);
+
+        assertEquals(List.of("A", "X", "C", "D"), listView.getItems());
+    }
+
+    @Test
+    public void testRemoveRowBelowCommitsEdit() {
+        ListView<String> listView = showAndEditSecondRow();
+
+        listView.getItems().remove(3);
+
+        assertEquals(List.of("A", "X", "C"), listView.getItems());
+    }
+
+    /**
+     * Shows the rows A, B, C and D.
+     * Starts editing B and changes the text to X.
+     */
+    private ListView<String> showAndEditSecondRow() {
+        ListView<String> listView = new ListView<>(FXCollections.observableArrayList("A", "B", "C", "D"));
+        listView.setEditable(true);
+        listView.setCellFactory(TextFieldListCell.forListView());
+
+        stageLoader = new StageLoader(listView);
+
+        listView.edit(1);
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(listView, 1);
+        assertTrue(cell.isEditing());
+        ((TextField) cell.getGraphic()).setText("X");
+        return listView;
     }
 }
