@@ -1873,8 +1873,8 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         int min = sel.getMin().index();
         int max = sel.getMax().index();
         if (f.intersects(min, max)) {
-            if ((sel.getMin().index() == sel.getMax().index()) && (min == f.start())) {
-                // it's ok if selection is limited to the start of range
+            // no need to expand
+            if (max == f.start()) {
                 return;
             }
 

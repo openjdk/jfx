@@ -51,6 +51,7 @@ import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 /// - a selection that intersects the range is cleared, and the caret moves immediately after the range,
 ///   unless the selection is confined to the first paragraph
 /// - nested ranges are allowed
+/// - handles background updates in the presence of folding
 ///
 public class FoldController implements StyledTextModel.Listener {
 

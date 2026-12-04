@@ -118,5 +118,6 @@ public class CodeAreaWindow extends Stage {
         w.setWidth(getWidth());
         w.setHeight(getHeight());
         w.show();
+        w.demoPane.control.setFont(demoPane.control.getFont());
     }
 }
