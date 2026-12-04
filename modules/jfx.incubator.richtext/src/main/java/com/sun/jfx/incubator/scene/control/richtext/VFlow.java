@@ -1880,11 +1880,11 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
             TextPos p;
             int ix = f.end() + 1;
-            if (!folded && (ix >= control.getDocumentEnd().index())) {
+            if (!folded && (ix > control.getDocumentEnd().index())) {
                 // avoid moving the caret inside the folded range, move to the end of the first collapsed paragraph
                 p = new TextPos(f.start(), Integer.MAX_VALUE, Integer.MAX_VALUE, false);
             } else {
-                p = TextPos.ofLeading(ix + 1, 0);
+                p = TextPos.ofLeading(ix, 0);
             }
             control.select(p);
         }

@@ -25,12 +25,16 @@
 
 package com.sun.jfx.incubator.scene.control.richtext;
 
+import javafx.css.PseudoClass;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import jfx.incubator.scene.control.richtext.model.FoldRange;
 
 /// Provides the outer mouse target and the collapsed/expanded decoration of the code folding toggle.
 public class FoldToggle extends StackPane {
+
+    /// Pseudo-class indicating the collapsed state.
+    public static final PseudoClass COLLAPSED = PseudoClass.getPseudoClass("collapsed");
 
     private FoldRange range;
 
@@ -54,6 +58,6 @@ public class FoldToggle extends StackPane {
     }
 
     public void setFolded(boolean on) {
-        getChildren().get(0).pseudoClassStateChanged(FoldController.COLLAPSED, on);
+        getChildren().get(0).pseudoClassStateChanged(COLLAPSED, on);
     }
 }

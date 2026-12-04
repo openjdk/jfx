@@ -26,9 +26,10 @@
 package com.sun.jfx.incubator.scene.control.richtext;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import javafx.beans.property.ObjectProperty;
-import javafx.css.PseudoClass;
+import javafx.collections.FXCollections;
+import javafx.collections.transformation.SortedList;
 import javafx.scene.Node;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -40,8 +41,8 @@ import jfx.incubator.scene.control.richtext.model.ContentChange;
 import jfx.incubator.scene.control.richtext.model.FoldRange;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 
-/// Manages code folding and its visual representation:
-/// a gutter with fold toggles.
+/// Manages code folding and its visual representation -
+/// a gutter with zero or more fold toggles.
 /// Folding applies only to `CodeArea`, although this controller is a part of common `VFlow`.
 ///
 /// This controller implements the following behavior:
@@ -49,17 +50,15 @@ import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 /// - a collapsed range displays its first paragraph followed by an ellipsis
 /// - a selection that intersects the range is cleared, and the caret moves immediately after the range,
 ///   unless the selection is confined to the first paragraph
+/// - nested ranges are allowed
 ///
 public class FoldController implements StyledTextModel.Listener {
-
-    /// Pseudo-class indicating the collapsed state.
-    public static final PseudoClass COLLAPSED = PseudoClass.getPseudoClass("collapsed");
 
     private final VFlow vflow;
     private final Pane gutter;
     private CodeTextModel model;
     private Subscription sub;
-    private ArrayList<FoldRange> collapsed; // not sorted
+    private ArrayList<FoldRange> collapsed;
 
     public FoldController(VFlow vflow) {
         this.vflow = vflow;
@@ -99,7 +98,9 @@ public class FoldController implements StyledTextModel.Listener {
         if (collapsed != null) {
             // expecting a small number of folded ranges, so linear search should be ok
             for (FoldRange f : collapsed) {
-                if (f.contains(modelIndex)) {
+                if (f.start() > modelIndex) {
+                    break;
+                } else if (f.contains(modelIndex)) {
                     return f;
                 }
             }
@@ -202,9 +203,23 @@ public class FoldController implements StyledTextModel.Listener {
             if (collapsed == null) {
                 collapsed = new ArrayList<>();
             }
-            collapsed.add(f);
+            insert(f);
         }
         t.setFolded(!folded);
         vflow.invalidateLayout();
+    }
+
+    private void insert(FoldRange fold) {
+        int ix = fold.start();
+        int sz = collapsed.size();
+        // TODO optimize: use binary search
+        for (int i = 0; i < sz; i++) {
+            FoldRange f = collapsed.get(i);
+            if (f.start() > ix) {
+                collapsed.add(i, fold);
+                return;
+            }
+        }
+        collapsed.add(fold);
     }
 }

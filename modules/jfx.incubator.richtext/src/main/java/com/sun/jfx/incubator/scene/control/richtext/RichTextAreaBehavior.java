@@ -1444,7 +1444,7 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
             int len = text.length();
             if (offset == len) {
                 index = vflow.adjacentVisibleParagraphIndex(index, true);
-                return TextPos.ofLeading(++index, 0);
+                return TextPos.ofLeading(index, 0);
             }
 
             int next = br.following(Utils.clamp(0, offset, len));
