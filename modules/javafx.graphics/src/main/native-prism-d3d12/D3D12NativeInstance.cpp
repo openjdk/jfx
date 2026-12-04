@@ -187,7 +187,7 @@ bool NativeInstance::CanCreateDevice(uint32_t adapterIdx, Internal::DeviceInform
 
     info.description = Internal::Utils::ToString(mDXGIAdapterDescs[adapterIdx].Description);
 
-    HRESULT hr = D3D12CreateDevice(mDXGIAdapters[adapterIdx].Get(), Constants::FEATURE_LEVEL, _uuidof(ID3D12Device), nullptr);
+    HRESULT hr = D3D12CreateDevice(mDXGIAdapters[adapterIdx].Get(), Constants::FEATURE_LEVEL, _uuidof(D3D12DeviceInterface), nullptr);
     D3D12NI_FILL_DEVICE_ERROR(hr, info);
     return SUCCEEDED(hr);
 }

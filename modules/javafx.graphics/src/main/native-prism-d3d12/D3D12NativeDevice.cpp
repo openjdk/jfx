@@ -668,7 +668,7 @@ bool NativeDevice::Blit(const NIPtr<NativeRenderTarget>& srcRT, const Coords_Box
             sourceTexture = srcRT->GetTexture();
         }
 
-        const NIPtr<Shaders::Shader>& blitShader = GetInternalShader("BlitPS");
+        const NIPtr<Shaders::Shader>& blitShader = GetInternalShader(Constants::BLIT_PS_NAME);
 
         // temporarily store whatever context state we have right now
         mRenderingContext->StashParamters();

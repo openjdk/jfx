@@ -41,7 +41,7 @@ bool ShaderLibrary::Load(const std::string& name, ShaderPipelineMode mode, D3D12
 
         if (mode == ShaderPipelineMode::COMPUTE)
         {
-            if (name == "MipmapGenCS")
+            if (name == Constants::MIPMAP_GEN_CS_NAME)
             {
                 shader = std::make_shared<MipmapGenComputeShader>();
             }
@@ -53,7 +53,7 @@ bool ShaderLibrary::Load(const std::string& name, ShaderPipelineMode mode, D3D12
         }
         else
         {
-            if (name == "BlitPS")
+            if (name == Constants::BLIT_PS_NAME)
             {
                 shader = std::make_shared<BlitPixelShader>();
             }

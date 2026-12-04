@@ -36,8 +36,8 @@ bool RenderThreadContext::Build2DIndexBuffer()
 
     // stolen from D3DContext.cc
     for (uint16_t i = 0; i != Constants::MAX_BATCH_QUADS; ++i) {
-        uint16_t vtx = i * 4;
-        uint16_t idx = i * 6;
+        uint16_t vtx = i * Constants::VERTICES_PER_QUAD;
+        uint16_t idx = i * Constants::INDICES_PER_QUAD;
         indexBufferArray[idx + 0] = vtx + 0;
         indexBufferArray[idx + 1] = vtx + 1;
         indexBufferArray[idx + 2] = vtx + 2;
@@ -91,14 +91,14 @@ void RenderThreadContext::DeclareVertexData(uint32_t vertexCount)
     if (vertexCount > (Constants::MAX_BATCH_VERTICES / 2))
     {
         // rendering more vertices might utilize the Ring Buffer better if we just reserve a separate space for them
-        mVertexRingBuffer.DeclareRequired(vertexCount * 8 * sizeof(float));
+        mVertexRingBuffer.DeclareRequired(vertexCount * Constants::VERTEX_2D_SIZE_BYTES);
         return;
     }
 
     if (!m2DVertexBatch.Valid() || vertexCount > m2DVertexBatch.Available())
     {
         // declare space for the new Vertex Buffer if current one does not exist, or if it is full
-        mVertexRingBuffer.DeclareRequired(Constants::MAX_BATCH_VERTICES * 8 * sizeof(float));
+        mVertexRingBuffer.DeclareRequired(Constants::MAX_BATCH_VERTICES_BYTES);
     }
 }
 

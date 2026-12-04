@@ -775,7 +775,7 @@ bool RenderingContext::GenerateMipmaps(const NIPtr<NativeTexture>& texture)
 
     uint32_t mipLevels = texture->GetMipLevels();
 
-    const NIPtr<Shaders::Shader>& cs = mNativeDevice->GetInternalShader("MipmapGenCS");
+    const NIPtr<Shaders::Shader>& cs = mNativeDevice->GetInternalShader(Constants::MIPMAP_GEN_CS_NAME);
     SetComputeShader(cs);
     SetTexture(0, texture);
 

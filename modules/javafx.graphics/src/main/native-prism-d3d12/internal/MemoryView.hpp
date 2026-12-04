@@ -63,7 +63,7 @@ public:
         return mSize / sizeof(T);
     }
 
-    inline T& operator[](size_t idx)
+    inline const T& operator[](size_t idx)
     {
         return mData[idx];
     }

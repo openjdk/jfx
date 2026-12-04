@@ -36,7 +36,8 @@ namespace Constants {
 const std::string PASSTHROUGH_VS_NAME("PassThroughVS");
 const std::string PHONG_VS_NAME("Mtl1VS");
 const std::string PHONG_PS_NAME("Mtl1PS");
-const std::string MIPMAP_CS_NAME("MipmapCS");
+const std::string MIPMAP_GEN_CS_NAME("MipmapGenCS");
+const std::string BLIT_PS_NAME("BlitPS");
 
 // currently supported D3D12 Feature Level
 const D3D_FEATURE_LEVEL FEATURE_LEVEL = D3D_FEATURE_LEVEL_12_0;
@@ -71,6 +72,8 @@ const unsigned int FLOATS_PER_2D_VERTEX_BYTES = FLOATS_PER_2D_VERTEX * sizeof(fl
 const unsigned int COLORS_PER_2D_VERTEX_BYTES = COLORS_PER_2D_VERTEX * sizeof(signed char);
 const unsigned int FLOATS_PER_2D_QUAD = FLOATS_PER_2D_VERTEX * 4; // 4 verts per quad
 const unsigned int COLORS_PER_2D_QUAD = COLORS_PER_2D_VERTEX * 4; // 4 verts per quad
+const unsigned int VERTICES_PER_QUAD = 4; // to build vertex buffer data in RenderThreadContext
+const unsigned int INDICES_PER_QUAD = 6; // to build index bufer data in RenderThreadContext
 
 } // namespace Constants
 } // namespace D3D12

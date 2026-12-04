@@ -81,7 +81,7 @@ bool InternalShader::Init(const std::string& name, ShaderPipelineMode mode, D3D1
             return false;
         }
 
-        if (basename == "Mtl1PS")
+        if (basename == Constants::PHONG_PS_NAME)
         {
             std::string variant = name.substr(underscore + 1);
             textureCountFromVariant = GetTextureCountFromVariant(variant);

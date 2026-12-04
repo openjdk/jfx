@@ -45,9 +45,9 @@ bool BlitPixelShader::Init(const std::string& name, ShaderPipelineMode mode, D3D
         return false;
     }
 
-    if (name.find("BlitPS") == std::string::npos)
+    if (name != Constants::BLIT_PS_NAME)
     {
-        D3D12NI_LOG_ERROR("This shader class should only be used to load and operate BlitPS shader");
+        D3D12NI_LOG_ERROR("This shader class should only be used to load and operate %s shader", Constants::BLIT_PS_NAME.c_str());
         return false;
     }
 
@@ -66,7 +66,7 @@ bool BlitPixelShader::PrepareDescriptors(const Internal::TextureBank& textures, 
 {
     if (!textures[0])
     {
-        D3D12NI_LOG_ERROR("BlitPS: Failed to prepare resources; source texture must be bound to slot 0");
+        D3D12NI_LOG_ERROR("%s: Failed to prepare resources; source texture must be bound to slot 0", mName.c_str());
         return false;
     }
 

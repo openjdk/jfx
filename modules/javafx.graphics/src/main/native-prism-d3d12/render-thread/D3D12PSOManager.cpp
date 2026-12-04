@@ -123,7 +123,7 @@ bool PSOManager::ConstructNewPSO(const GraphicsPSOParameters& params)
     desc.SampleDesc.Count = params.msaaSamples;
     desc.SampleDesc.Quality = 0;
 
-    desc.SampleMask = 0xFFFFFFFF;
+    desc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
     desc.BlendState = FormBlendState(params.compositeMode);
 

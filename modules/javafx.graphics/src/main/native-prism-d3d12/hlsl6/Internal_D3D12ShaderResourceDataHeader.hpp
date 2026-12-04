@@ -92,9 +92,9 @@ ResourceBindings Mtl1PSSamplers = {
 };
 
 ShaderResourceCollection InternalShaders = {
-    { "PassThroughVS", { PassThroughVSConstantBuffers, ResourceBindings(), ResourceBindings() } },
-    { "Mtl1VS", { Mtl1VSConstantBuffers, ResourceBindings(), ResourceBindings() } },
-    { "Mtl1PS", { Mtl1PSConstantBuffers, Mtl1PSTextures, Mtl1PSSamplers } },
+    { Constants::PASSTHROUGH_VS_NAME.c_str(), { PassThroughVSConstantBuffers, ResourceBindings(), ResourceBindings() } },
+    { Constants::PHONG_VS_NAME.c_str(), { Mtl1VSConstantBuffers, ResourceBindings(), ResourceBindings() } },
+    { Constants::PHONG_PS_NAME.c_str(), { Mtl1PSConstantBuffers, Mtl1PSTextures, Mtl1PSSamplers } },
 };
 
 } // namespace InternalShaderResource

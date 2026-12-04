@@ -44,15 +44,15 @@ bool MipmapGenComputeShader::Init(const std::string& name, ShaderPipelineMode mo
         return false;
     }
 
-    if (name != "MipmapGenCS")
+    if (name != Constants::MIPMAP_GEN_CS_NAME)
     {
-        D3D12NI_LOG_ERROR("This shader class should only be used to load and operate MipmapGenCS shader");
+        D3D12NI_LOG_ERROR("This shader class should only be used to load and operate %s shader", Constants::MIPMAP_GEN_CS_NAME.c_str());
         return false;
     }
 
     if (!Shader::Init(name, mode, visibility, code, codeSize))
     {
-        D3D12NI_LOG_ERROR("Failed to init base of NativeShader");
+        D3D12NI_LOG_ERROR("%s: Failed to init base of NativeShader", Constants::MIPMAP_GEN_CS_NAME.c_str());
         return false;
     }
 
@@ -71,13 +71,13 @@ bool MipmapGenComputeShader::PrepareDescriptors(const Internal::TextureBank& tex
 {
     if (size != sizeof(CBuffer))
     {
-        D3D12NI_LOG_ERROR("MipmapGenCS: Invalid Constant Buffer data");
+        D3D12NI_LOG_ERROR("%s: Invalid Constant Buffer data", mName.c_str());
         return false;
     }
 
     if (!textures[0])
     {
-        D3D12NI_LOG_ERROR("MipmapGenCS: Failed to prepare resources; a texture must be bound to slot 0");
+        D3D12NI_LOG_ERROR("%s: Failed to prepare resources; a texture must be bound to slot 0", mName.c_str());
         return false;
     }
 

@@ -67,7 +67,10 @@ using DXGIOutputPtr = Ptr<IDXGIOutput>;
 using D3DBlobPtr = Ptr<ID3DBlob>;
 
 // aliases for D3D12-specific interfaces
-using D3D12DevicePtr = Ptr<ID3D12Device4>;
+// D3D12DeviceInterface alias is separate to use it for Device creation probing in NativeInstance
+// other objects don't have that path so we can alias COM Pointers directly
+using D3D12DeviceInterface = ID3D12Device4;
+using D3D12DevicePtr = Ptr<D3D12DeviceInterface>;
 using D3D12CommandAllocatorPtr = Ptr<ID3D12CommandAllocator>;
 using D3D12CommandQueuePtr = Ptr<ID3D12CommandQueue>;
 using D3D12DeviceRemovedExtendedData = Ptr<ID3D12DeviceRemovedExtendedData>;
