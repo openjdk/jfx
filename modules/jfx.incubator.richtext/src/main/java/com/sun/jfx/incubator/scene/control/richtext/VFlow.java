@@ -1203,7 +1203,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             if (cell.isOutsideTextRangeY(y - cell.getY())) {
                 // jump to the adjacent cell
                 if (down) {
-                    ix++;
+                    ix = adjacentVisibleParagraphIndex(ix, true);
                     if (ix >= getParagraphCount()) {
                         return control.getDocumentEnd();
                     }
@@ -1211,7 +1211,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                     cell = getCell(ix);
                     y = cell.getY() + cell.getFirstLineMidY();
                 } else {
-                    ix--;
+                    ix = adjacentVisibleParagraphIndex(ix, false);
                     if (ix < 0) {
                         return TextPos.ZERO;
                     }
@@ -1883,5 +1883,31 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             }
             control.select(p);
         }
+    }
+
+    /// Finds the next or the previous visible paragraph index.
+    /// Return value might exceed the document boundaries.
+    public int adjacentVisibleParagraphIndex(int index, boolean forward) {
+        index += (forward ? 1 : -1);
+        if (foldController != null) {
+            for (;;) {
+                if (index < 0) {
+                    break;
+                }
+                FoldRange f = foldController.getCollapsedRange(index);
+                if (f == null) {
+                    break;
+                }
+                if (index == f.start()) {
+                    break;
+                }
+                if (forward) {
+                    index = f.end() + 1;
+                } else {
+                    index = f.start();
+                }
+            }
+        }
+        return index;
     }
 }
