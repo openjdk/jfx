@@ -1549,7 +1549,12 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         y = ytop;
 
         // populate top margin, going backwards from topCellIndex
-        for (index = topCellIndex() - 1; index >= 0; index--) {
+        index = topCellIndex();
+        for (;;) {
+            index = adjacentVisibleParagraphIndex(index, false);
+            if (index < 0) {
+                break;
+            }
             TextCell cell = prepareCell(index, maxWidth, defaultInterval);
             FoldRange fold = cell.getFoldRange();
             if(fold != null) {
