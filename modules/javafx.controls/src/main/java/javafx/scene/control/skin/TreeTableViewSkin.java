@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2012, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2012, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -27,7 +27,6 @@ package javafx.scene.control.skin;
 
 import java.util.ArrayList;
 import java.util.List;
-import javafx.beans.property.ObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.EventHandler;
@@ -47,7 +46,6 @@ import javafx.scene.control.TreeTableView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import com.sun.javafx.scene.control.ListenerHelper;
-import com.sun.javafx.scene.control.TreeTableViewBackingList;
 import com.sun.javafx.scene.control.behavior.TreeTableViewBehavior;
 
 /**
@@ -65,8 +63,6 @@ public class TreeTableViewSkin<T> extends TableViewSkinBase<T, TreeItem<T>, Tree
      *                                                                         *
      **************************************************************************/
 
-    TreeTableViewBackingList<T> tableBackingList;
-    ObjectProperty<ObservableList<TreeItem<T>>> tableBackingListProperty;
     private final TreeTableViewBehavior<T>  behavior;
     private final EventHandler<TreeItem.TreeModificationEvent<T>> rootListener;
     private boolean treeStructureDirty;
@@ -191,10 +187,6 @@ public class TreeTableViewSkin<T> extends TableViewSkinBase<T, TreeItem<T>, Tree
             updateItemCount();
         });
 
-        lh.addChangeListener(control.expandedItemCountProperty(), (ev) -> {
-            markItemCountDirty();
-        });
-
         lh.addChangeListener(control.fixedCellSizeProperty(), (ev) -> {
             flow.setFixedCellSize(getSkinnable().getFixedCellSize());
         });
@@ -212,6 +204,15 @@ public class TreeTableViewSkin<T> extends TableViewSkinBase<T, TreeItem<T>, Tree
     /** {@inheritDoc} */
     @Override
     public void dispose() {
+        if (getSkinnable() == null) {
+            return;
+        }
+
+        TreeItem<T> root = getSkinnable().getRoot();
+        if (root != null) {
+            root.removeEventHandler(TreeItem.treeNotificationEvent(), rootListener);
+        }
+
         flow.setCellFactory(null);
 
         if (behavior != null) {
@@ -335,8 +336,6 @@ public class TreeTableViewSkin<T> extends TableViewSkinBase<T, TreeItem<T>, Tree
     /** {@inheritDoc} */
     @Override protected void updateItemCount() {
         updatePlaceholderRegionVisibility();
-
-        tableBackingList.resetSize();
 
         int oldCount = flow.getCellCount();
         int newCount = getItemCount();
