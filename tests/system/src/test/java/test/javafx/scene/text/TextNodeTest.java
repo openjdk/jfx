@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -32,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javafx.geometry.Bounds;
+import javafx.geometry.NodeOrientation;
+import javafx.geometry.Rectangle2D;
 import javafx.geometry.VPos;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
@@ -43,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import com.sun.javafx.application.PlatformImpl;
 
 public class TextNodeTest {
+    private static final double EPSILON = 0.00001;
 
     @BeforeAll
     public static void initFX() {
@@ -66,7 +69,31 @@ public class TextNodeTest {
         Bounds bounds2 = text.getLayoutBounds();
 
         //empty text should still have the same height
-        assertEquals(bounds.getHeight(), bounds2.getHeight(), 0.00001);
+        assertEquals(bounds.getHeight(), bounds2.getHeight(), EPSILON);
+    }
+
+    @Test
+    public void testRTLCaretAndRangeShapes() {
+        Text text = new Text("אבג");
+        text.setFont(Font.font(16));
+        text.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
+        text.setTextOrigin(VPos.TOP);
+        text.setX(17);
+        text.setY(29);
+        text.setWrappingWidth(120);
+
+        // The RTL line is right-aligned within the wrapping width.
+        Rectangle2D lineBounds = text.getLayoutInfo().getTextLine(0, false).bounds();
+        double right = text.getX() + text.getWrappingWidth();
+        double width = lineBounds.getWidth();
+        double left = right - width;
+        double top = text.getY();
+        double height = lineBounds.getHeight();
+        int length = text.getText().length();
+
+        assertCaretEquals(text.caretShape(0, true), right, top, right, top + height);
+        assertCaretEquals(text.caretShape(length - 1, false), left, top, left, top + height);
+        assertBoundsEquals(text.getRangeShape(0, length, false), left, top, width, height);
     }
 
     public void assertBoundsEquals(PathElement[] boundsShape,
@@ -79,27 +106,26 @@ public class TextNodeTest {
         assertNotNull(boundsShape[2]);
         assertNotNull(boundsShape[3]);
         assertNotNull(boundsShape[4]);
-        assertEquals(boundsShape[0].getClass(), MoveTo.class);
-        assertEquals(boundsShape[1].getClass(), LineTo.class);
-        assertEquals(boundsShape[2].getClass(), LineTo.class);
-        assertEquals(boundsShape[3].getClass(), LineTo.class);
-        assertEquals(boundsShape[4].getClass(), LineTo.class);
+        assertEquals(MoveTo.class, boundsShape[0].getClass());
+        assertEquals(LineTo.class, boundsShape[1].getClass());
+        assertEquals(LineTo.class, boundsShape[2].getClass());
+        assertEquals(LineTo.class, boundsShape[3].getClass());
+        assertEquals(LineTo.class, boundsShape[4].getClass());
         MoveTo m = (MoveTo)boundsShape[0];
         LineTo l0 = (LineTo)boundsShape[1];
         LineTo l1 = (LineTo)boundsShape[2];
         LineTo l2 = (LineTo)boundsShape[3];
         LineTo l3 = (LineTo)boundsShape[4];
-        double e = 0.00001;
-        assertEquals(m.getX(), x, e);
-        assertEquals(m.getY(), y, e);
-        assertEquals(l0.getX(), x+w, e);
-        assertEquals(l0.getY(), y, e);
-        assertEquals(l1.getX(), x+w, e);
-        assertEquals(l1.getY(), y+h, e);
-        assertEquals(l2.getX(), x, e);
-        assertEquals(l2.getY(), y+h, e);
-        assertEquals(l3.getX(), x, e);
-        assertEquals(l3.getY(), y, e);
+        assertEquals(x, m.getX(), EPSILON, "Range top-left X");
+        assertEquals(y, m.getY(), EPSILON, "Range top-left Y");
+        assertEquals(x + w, l0.getX(), EPSILON, "Range top-right X");
+        assertEquals(y, l0.getY(), EPSILON, "Range top-right Y");
+        assertEquals(x + w, l1.getX(), EPSILON, "Range bottom-right X");
+        assertEquals(y + h, l1.getY(), EPSILON, "Range bottom-right Y");
+        assertEquals(x, l2.getX(), EPSILON, "Range bottom-left X");
+        assertEquals(y + h, l2.getY(), EPSILON, "Range bottom-left Y");
+        assertEquals(x, l3.getX(), EPSILON, "Range closing X");
+        assertEquals(y, l3.getY(), EPSILON, "Range closing Y");
     }
 
     public void assertCaretEquals(PathElement[] caretShape,
@@ -109,15 +135,14 @@ public class TextNodeTest {
         assertEquals(2, caretShape.length);
         assertNotNull(caretShape[0]);
         assertNotNull(caretShape[1]);
-        assertEquals(caretShape[0].getClass(), MoveTo.class);
-        assertEquals(caretShape[1].getClass(), LineTo.class);
+        assertEquals(MoveTo.class, caretShape[0].getClass());
+        assertEquals(LineTo.class, caretShape[1].getClass());
         MoveTo m = (MoveTo)caretShape[0];
         LineTo l = (LineTo)caretShape[1];
-        double e = 0.00001;
-        assertEquals(m.getX(), x0, e);
-        assertEquals(m.getY(), y0, e);
-        assertEquals(l.getX(), x1, e);
-        assertEquals(l.getY(), y1, e);
+        assertEquals(x0, m.getX(), EPSILON, "Caret top X");
+        assertEquals(y0, m.getY(), EPSILON, "Caret top Y");
+        assertEquals(x1, l.getX(), EPSILON, "Caret bottom X");
+        assertEquals(y1, l.getY(), EPSILON, "Caret bottom Y");
     }
 
     @SuppressWarnings("deprecation")
