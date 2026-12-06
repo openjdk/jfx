@@ -317,6 +317,7 @@ class WindowContext: public DeletedMemDebug<0xCC> {
     bool resizable{true};
     Observable<Point> view_position = Point{0, 0}; //Default for non-titled windows
     Observable<Size> view_size = Size{-1, -1};
+    Size requested_view_size{-1, -1};
     Observable<Size> window_size = Size{-1, -1};
     Observable<OptionalAxisPoint> window_location;
     Observable<Rectangle> window_extents = Rectangle{0, 0, 0, 0};
@@ -465,7 +466,7 @@ private:
     void load_cached_extents();
     bool get_frame_extents_property(int *, int *, int *, int *);
     void update_window_constraints();
-    void update_window_constraints(Size);
+    Size get_requested_view_size();
     void update_ontop_tree(bool);
     bool on_top_inherited();
     bool effective_on_top();
@@ -494,6 +495,8 @@ public:
     void process_mouse_cross(GdkEventCrossing*) override;
 
 private:
+    bool drag_press{false};
+
     bool get_window_edge(int, int, GdkWindowEdge*);
 };
 

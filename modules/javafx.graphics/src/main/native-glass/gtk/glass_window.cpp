@@ -917,7 +917,7 @@ void WindowContext::update_frame_extents() {
         return;
     }
 
-    auto [newW, newH] = view_size.get();
+    auto [newW, newH] = get_requested_view_size();
 
     // Here the user might change the desktop theme which
     // may change decoration sizes.
@@ -1186,6 +1186,9 @@ void WindowContext::process_configure(GdkEventConfigure *event) {
 
      // See the comment on move_resize about only trusting it when mapped
      if (mapped) {
+        if (is_resizable() && is_floating()) {
+            requested_view_size = {event->width, event->height};
+        }
         view_size.set({event->width, event->height});
         window_location.set({x, y});
      }
@@ -1213,11 +1216,11 @@ void WindowContext::remove_window_constraints() {
     gtk_window_set_geometry_hints(GTK_WINDOW(gtk_widget), nullptr, nullptr, static_cast<GdkWindowHints>(0));
 }
 
-void WindowContext::update_window_constraints() {
-    update_window_constraints(view_size.get());
+    Size WindowContext::get_requested_view_size() {
+    return requested_view_size.is_valid() ? requested_view_size : view_size.get();
 }
 
-void WindowContext::update_window_constraints(Size unresizable_size) {
+void WindowContext::update_window_constraints() {
     if (window_type == POPUP) return;
     if (!mapped) return;
 
@@ -1259,7 +1262,9 @@ void WindowContext::update_window_constraints(Size unresizable_size) {
     } else {
         flags |= GDK_HINT_MIN_SIZE | GDK_HINT_MAX_SIZE;
 
-        auto [w, h] = unresizable_size;
+        // Do not use view_size here: it may come from a stale configure event and
+        // would lock the window to the old size, discarding the pending resize.
+        auto [w, h] = get_requested_view_size();
 
         hints.min_width = w;
         hints.min_height = h;
@@ -1626,10 +1631,11 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
     }
 
     Size size = view_size.get();
+    Size base = get_requested_view_size();
 
     // May still be -1
-    int newW = wSet ? width : size.width;
-    int newH = hSet ? height : size.height;
+    int newW = wSet ? width : base.width;
+    int newH = hSet ? height : base.height;
 
     // Holds view/content size
     int boundsW = newW, boundsH = newH;
@@ -1661,6 +1667,8 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
         LOG(SIZE, log_id, "move_resize: invalid size w=%d, h=%d\n", boundsW, boundsH);
         return;
     }
+
+    requested_view_size = {boundsW, boundsH};
 
     bool not_resizable = mapped && !is_resizable();
 
@@ -1694,7 +1702,7 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
     }
 
     if (not_resizable) {
-        update_window_constraints(Size { boundsW, boundsH });
+        update_window_constraints();
     }
 }
 
@@ -1702,7 +1710,7 @@ void WindowContext::ensure_window_geometry() {
     LOG(SIZE, log_id, "ensure_window_geometry\n");
 
     auto loc = window_location.get();
-    auto [w, h] = view_size.get();
+    auto [w, h] = get_requested_view_size();
 
     bool xSet = loc.x.has_value();
     bool ySet = loc.y.has_value();
@@ -1855,6 +1863,10 @@ void WindowContextExtended::process_mouse_button(GdkEventButton* event, bool syn
         return;
     }
 
+    if (event->type == GDK_BUTTON_RELEASE) {
+        drag_press = false;
+    }
+
     // Double-clicking on the drag area maximizes the window (or restores its size).
     if (is_resizable() && event->type == GDK_2BUTTON_PRESS) {
         jint hitTestResult = mainEnv->CallIntMethod(
@@ -1894,10 +1906,7 @@ void WindowContextExtended::process_mouse_button(GdkEventButton* event, bool syn
         // Clicking on a draggable area starts a move-drag operation.
         if (hitTestResult == com_sun_glass_ui_gtk_GtkWindow_HT_CAPTION) {
             mainEnv->CallVoidMethod(jwindow, jWindowNotifyFocusUngrab);
-
-            gint rx = 0, ry = 0;
-            gdk_window_get_root_coords(get_gdk_window(), event->x, event->y, &rx, &ry);
-            gtk_window_begin_move_drag(get_gtk_window(), 1, rx, ry, event->time);
+            drag_press = true;
             return;
         }
     }
@@ -1932,6 +1941,12 @@ void WindowContextExtended::process_mouse_cross(GdkEventCrossing* event) {
  * resize border.
  */
 void WindowContextExtended::process_mouse_motion(GdkEventMotion* event) {
+    if (drag_press && (event->state & GDK_BUTTON1_MASK)) {
+        drag_press = false;
+        gtk_window_begin_move_drag(get_gtk_window(), 1, event->x_root, event->y_root, event->time);
+        return;
+    }
+
     GdkWindowEdge edge;
 
     if (!jview || !jwindow || !is_floating() || !is_resizable()
