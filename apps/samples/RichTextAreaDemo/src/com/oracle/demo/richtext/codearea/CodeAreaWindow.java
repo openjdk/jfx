@@ -65,6 +65,7 @@ public class CodeAreaWindow extends Stage {
         FX.item(mb, "Close Window", this::hide);
         FX.separator(mb);
         FX.item(mb, "Quit", () -> Platform.exit());
+        // theme
         FX.menu(mb, "Theme");
         FX.item(mb, "modena.css", this::useModena);
         FX.item(mb, "caspian.css", this::useCaspian);
