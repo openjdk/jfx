@@ -95,7 +95,7 @@ public class SelectionHelper {
         }
     }
 
-    private void generateMiddle(boolean topLTR, boolean bottomLTR, double lineSpacing) {
+    private void generateMiddle(boolean topLTR, boolean bottomLTR, double lineSpacing, boolean sameParagraph) {
         if (Double.isNaN(topUp)) {
             return;
         }
@@ -104,7 +104,7 @@ public class SelectionHelper {
         double bd = bottomDn + lineSpacing;
 
         // only if the middle exists
-        if (bottomUp > topDn) {
+        if (!sameParagraph || (bottomUp > topDn)) {
             if (topLTR) {
                 pathBuilder.moveto(topRight, topUp);
                 pathBuilder.lineto(right, topUp);
@@ -203,14 +203,14 @@ public class SelectionHelper {
     }
 
     /// Generates comboned selection shapes.
-    // FIX the current implementation does not expand to the document edge in some situations. 
     public void generate(
         PathElement[] top,
         PathElement[] bottom,
         boolean topLTR,
         boolean bottomLTR,
         double leftPadding,
-        double lineSpacing
+        double lineSpacing,
+        boolean sameParagraph
     ) {
         process(top, this::determineTopYLimits);
         process(top, this::determineTopXLimits);
@@ -234,7 +234,7 @@ public class SelectionHelper {
 //            IO.println(" bot: y=" + RichUtils.r(bottomUp) + ".." + RichUtils.r(bottomDn) + " x=" + RichUtils.r(bottomLeft) + ".." + RichUtils.r(bottomRight));
 
             pathBuilder.addAll(top);
-            generateMiddle(topLTR, bottomLTR, lineSpacing);
+            generateMiddle(topLTR, bottomLTR, lineSpacing, sameParagraph);
             pathBuilder.addAll(bottom);
         }
     }

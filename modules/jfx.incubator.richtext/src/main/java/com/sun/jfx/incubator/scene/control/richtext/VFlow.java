@@ -550,7 +550,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         boolean topLTR = true;
         boolean bottomLTR = true;
         double lineSpacing = 0.0; // FIX JDK-8317120
-        new SelectionHelper(b, left, right).generate(top, bottom, topLTR, bottomLTR, contentPaddingLeft, lineSpacing);
+        new SelectionHelper(b, left, right).generate(top, bottom, topLTR, bottomLTR, contentPaddingLeft, lineSpacing, sameParagraph);
     }
 
     protected void createCurrentLineHighlight(FxPathBuilder b, TextPos caret) {
