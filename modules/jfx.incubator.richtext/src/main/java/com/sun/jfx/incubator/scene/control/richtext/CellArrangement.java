@@ -416,17 +416,20 @@ public class CellArrangement {
       int last;
       if (foldMap == null) {
           last = top + getVisibleCellCount();
+          if (start.index() >= last) {
+              // selection is below visible area
+              return false;
+          }
       } else {
           if (visibleCount == 0) {
               last = top;
           } else {
               last = cells.get(visibleCount - 1).getIndex();
           }
-      }
-
-      if (start.index() > last) {
-          // selection is below visible area
-          return false;
+          if (start.index() > last) {
+              // selection is below visible area
+              return false;
+          }
       }
       return true;
   }
