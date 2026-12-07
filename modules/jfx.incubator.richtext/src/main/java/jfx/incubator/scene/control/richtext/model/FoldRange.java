@@ -30,7 +30,7 @@ package jfx.incubator.scene.control.richtext.model;
  *
  * @param start the start paragraph index
  * @param end the end paragraph index, inclusive
- * @since 999 TODO
+ * @since 29
  */
 public record FoldRange(int start, int end) {
 

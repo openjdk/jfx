@@ -86,20 +86,20 @@ import jfx.incubator.scene.control.richtext.skin.RichTextAreaSkin;
  * Skin structure:
  * <pre>
  *  RichTextArea (Region) .rich-text-area
- *    └─ VFlow (Pane) .vflow
- *        ├─ left gutter (ClippedPane) .left-side
- *        ├─ fold gutter (ClippedPane) .fold-gutter
+ *   └─ VFlow (Pane) .vflow
+ *        ├─ left gutter (ClippedPane) .left-side
+ *        ├─ fold gutter (ClippedPane) .fold-gutter
  *        │    └─ toggle wrapper (StackPane) .fold-toggle-outer
  *        │         └─ fold toggle (Pane) .fold-toggle
- *        ├─ right gutter (ClippedPane) .right-side
- *        ├─ vertical ScrollBar
- *        ├─ horizontal ScrollBar
- *        └─ view port (ClippedPane) .vport
+ *        ├─ right gutter (ClippedPane) .right-side
+ *        ├─ vertical ScrollBar
+ *        ├─ horizontal ScrollBar
+ *        └─ view port (ClippedPane) .vport
  *            └─ content (StackPane) .content
- *                ├─ dropTarget (Path) .drop-target
- *                ├─ caret (Path) .caret
+ *                ├─ dropTarget (Path) .drop-target
+ *                ├─ caret (Path) .caret
  *                ├─ cells[]
- *                ├─ selection highlight (Path) .selection-highlight
+ *                ├─ selection highlight (Path) .selection-highlight
  *                └─ caret line highlight (Path) .caret-line
  * </pre>
  */

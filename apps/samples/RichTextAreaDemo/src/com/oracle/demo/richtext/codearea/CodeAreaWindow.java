@@ -33,6 +33,7 @@
 package com.oracle.demo.richtext.codearea;
 
 import java.text.MessageFormat;
+import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
@@ -57,12 +58,16 @@ public class CodeAreaWindow extends Stage {
         demoPane = new CodeAreaDemoPane();
 
         MenuBar mb = new MenuBar();
+        // file
         FX.menu(mb, "File");
         FX.item(mb, "New Window", this::newWindow);
         FX.separator(mb);
         FX.item(mb, "Close Window", this::hide);
         FX.separator(mb);
         FX.item(mb, "Quit", () -> Platform.exit());
+        FX.menu(mb, "Theme");
+        FX.item(mb, "modena.css", this::useModena);
+        FX.item(mb, "caspian.css", this::useCaspian);
 
         status = new Label();
         status.setPadding(new Insets(2, 10, 2, 10));
@@ -119,5 +124,13 @@ public class CodeAreaWindow extends Stage {
         w.setHeight(getHeight());
         w.show();
         w.demoPane.control.setFont(demoPane.control.getFont());
+    }
+
+    private void useCaspian() {
+        Application.setUserAgentStylesheet(Application.STYLESHEET_CASPIAN);
+    }
+
+    private void useModena() {
+        Application.setUserAgentStylesheet(Application.STYLESHEET_MODENA);
     }
 }

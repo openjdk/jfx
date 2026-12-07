@@ -3524,7 +3524,6 @@ is being used to size a border should also be in pixels.
 }
 
 .fold-toggle-outer {
-    -fx-background-color: red; /* FIX remove */
 }
 
 .fold-toggle {
