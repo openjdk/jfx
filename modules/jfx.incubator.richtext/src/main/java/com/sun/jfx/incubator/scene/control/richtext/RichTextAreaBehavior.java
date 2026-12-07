@@ -754,7 +754,6 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
         TextCell cell = vflow.getCell(start.index());
         if (cell == null) {
             // how could this happen?
-            IO.println("start=" + start + " right=" + moveRight); // 
             return null;
         }
         int cix = start.offset();
