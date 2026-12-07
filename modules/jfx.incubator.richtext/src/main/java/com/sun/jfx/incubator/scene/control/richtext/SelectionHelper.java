@@ -139,70 +139,16 @@ public class SelectionHelper {
         return Math.abs(a - b) < EPSILON;
     }
 
-    private void determineTopYLimits(double x, double y) {
-        if (y < topUp) {
-            topUp = y;
-        }
-    }
-
-    private void determineTopXLimits(double x, double y) {
-        if (isNear(y, topUp)) {
-            if (x < topLeft) {
-                topLeft = x;
-            }
-
-            if (x > topRight) {
-                topRight = x;
-            }
-        } else {
-            if (y < topDn) {
-                topDn = y;
-            }
-        }
-    }
-
-    private void determineBottomYLimits(double x, double y) {
-        if (y > bottomDn) {
-            bottomDn = y;
-        }
-    }
-
-    private void determineBottomXLimits(double x, double y) {
-        if (isNear(y, bottomDn)) {
-            if (x < bottomLeft) {
-                bottomLeft = x;
-            }
-
-            if (x > bottomRight) {
-                bottomRight = x;
-            }
-        } else {
-            if (y > bottomUp) {
-                bottomUp = y;
-            }
-        }
-    }
-
     /** adjusts for line spacing and left padding */
     private void adjust(PathElement[] elements, double px, double py, double dx, double dy) {
         if (elements != null) {
             for (PathElement em : elements) {
                 if (em instanceof LineTo p) {
-                    double x = p.getX();
-                    if (isNear(x, px)) {
-                        //p.setX(x - dx);
-                    }
-
                     double y = p.getY();
                     if (isNear(y, py)) {
                         p.setY(y + dy);
                     }
                 } else if (em instanceof MoveTo p) {
-                    double x = p.getX();
-                    if (isNear(x, px)) {
-                        //p.setX(x - dx);
-                    }
-
                     double y = p.getY();
                     if (isNear(y, py)) {
                         p.setY(y + dy);
@@ -212,6 +158,8 @@ public class SelectionHelper {
         }
     }
 
+    /// Generates comboned selection shapes.
+    // FIX the current implementation does not expand to the document edge in some situations. 
     public void generate(
         PathElement[] top,
         PathElement[] bottom,
@@ -220,8 +168,25 @@ public class SelectionHelper {
         double leftPadding,
         double lineSpacing
     ) {
-        process(top, this::determineTopYLimits);
-        process(top, this::determineTopXLimits);
+        process(top, (x, y) -> {
+            if (y < topUp) {
+                topUp = y;
+            }
+
+            if (isNear(y, topUp)) {
+                if (x < topLeft) {
+                    topLeft = x;
+                }
+
+                if (x > topRight) {
+                    topRight = x;
+                }
+            } else {
+                if (y < topDn) {
+                    topDn = y;
+                }
+            }
+        });
 
         if (bottom == null) {
             // TODO special handling when outside of visible area
@@ -230,8 +195,25 @@ public class SelectionHelper {
                 pathBuilder.addAll(top);
             }
         } else {
-            process(bottom, this::determineBottomYLimits);
-            process(bottom, this::determineBottomXLimits);
+            process(bottom, (x, y) -> {
+                if (y > bottomDn) {
+                    bottomDn = y;
+                }
+
+                if (isNear(y, bottomDn)) {
+                    if (x < bottomLeft) {
+                        bottomLeft = x;
+                    }
+
+                    if (x > bottomRight) {
+                        bottomRight = x;
+                    }
+                } else {
+                    if (y > bottomUp) {
+                        bottomUp = y;
+                    }
+                }
+            });
 
             adjust(top, topLeft, topDn, leftPadding, lineSpacing);
             adjust(bottom, bottomLeft, bottomDn, leftPadding, lineSpacing);

@@ -518,9 +518,10 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
         // get selection shapes for top and bottom segments,
         // translated to this VFlow coordinates.
+        boolean sameParagraph = (start.index() == end.index());
         PathElement[] top;
         PathElement[] bottom;
-        if (start.index() == end.index()) {
+        if (sameParagraph) {
             top = getRangeShape(start.index(), start.offset(), end.offset());
             bottom = null;
         } else {
@@ -529,8 +530,10 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                 top = getRangeTop();
             }
 
+            // FIX extend to right edge (TODO RTL) when more than one line is selected
             bottom = getRangeShape(end.index(), 0, end.offset());
             if (bottom == null) {
+                // outside of the viewport
                 bottom = getRangeBottom();
             }
         }
@@ -543,9 +546,9 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         } else {
             right = Math.max(getWidth(), contentWidth());
         }
+
         boolean topLTR = true;
         boolean bottomLTR = true;
-
         double lineSpacing = 0.0; // FIX JDK-8317120
         new SelectionHelper(b, left, right).generate(top, bottom, topLTR, bottomLTR, contentPaddingLeft, lineSpacing);
     }
