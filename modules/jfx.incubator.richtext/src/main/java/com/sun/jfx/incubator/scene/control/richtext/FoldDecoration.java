@@ -50,26 +50,23 @@ public class FoldDecoration extends Text {
     }
 
     // TODO RTL
-    private void updateLocation(TextFlow f) {
-        int len = RichUtils.getTextLength(f);
+    private void updateLocation(TextFlow flow) {
+        double h = getFont().getSize() / 2.0;
+        int len = RichUtils.getTextLength(flow);
         if (len == 0) {
-            Bounds b = f.getBoundsInParent();
+            Bounds b = flow.getBoundsInParent();
             setLayoutX(b.getMaxX());
-            setLayoutY((b.getMaxY() - b.getMinY()) / 2.0);
+            setLayoutY(b.getMaxY() - h);
         } else {
             double xmax = Double.NEGATIVE_INFINITY;
-            double ymin = Double.POSITIVE_INFINITY;
             double ymax = Double.NEGATIVE_INFINITY;
-            PathElement[] es = f.getRangeShape(len - 1, len, false);
+            PathElement[] es = flow.getRangeShape(len - 1, len, false);
             for (PathElement em : es) {
                 if (em instanceof MoveTo t) {
                     double x = t.getX();
                     double y = t.getY();
                     if (xmax < x) {
                         xmax = x;
-                    }
-                    if (ymin > y) {
-                        ymin = y;
                     }
                     if (ymax < y) {
                         ymax = y;
@@ -80,16 +77,13 @@ public class FoldDecoration extends Text {
                     if (xmax < x) {
                         xmax = x;
                     }
-                    if (ymin > y) {
-                        ymin = y;
-                    }
                     if (ymax < y) {
                         ymax = y;
                     }
                 }
             }
             setLayoutX(xmax);
-            setLayoutY((ymax - ymin) / 2.0);
+            setLayoutY(ymax - h);
         }
     }
 }
