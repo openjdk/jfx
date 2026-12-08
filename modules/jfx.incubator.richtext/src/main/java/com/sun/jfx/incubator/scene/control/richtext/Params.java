@@ -73,6 +73,9 @@ public class Params {
     /** default value for {@code wrapText} property */
     public static final boolean DEFAULT_WRAP_TEXT = false;
 
+    /** decoration displayed to indicate collapsed paragraphs */
+    public static final String FOLD_SYMBOL = "…";
+
     /** ensures the caret is always visible when reaching the edge of screen in unwrapped mode, in pixels. */
     public static final double HORIZONTAL_GUARD = 0; //10; FIX restore
 

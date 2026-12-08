@@ -3539,6 +3539,10 @@ is being used to size a border should also be in pixels.
     -fx-rotate: 0;
 }
 
+.fold-decoration {
+    -fx-fill: #7f7f7fb2;
+}
+
 .rich-text-area .text-highlight-1 {
     -fx-fill: #e7ff0055;
     -fx-stroke-width: 0;

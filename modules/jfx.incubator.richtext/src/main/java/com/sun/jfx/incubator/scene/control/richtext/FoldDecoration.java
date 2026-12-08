@@ -26,7 +26,6 @@
 package com.sun.jfx.incubator.scene.control.richtext;
 
 import javafx.geometry.Bounds;
-import javafx.scene.paint.Color;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.PathElement;
@@ -38,9 +37,8 @@ import com.sun.jfx.incubator.scene.control.richtext.util.RichUtils;
 public class FoldDecoration extends Text {
 
     public FoldDecoration(TextFlow owner, Font f) {
-        super("…");
-        getStyleClass().add("fold-recoration");
-        setFill(Color.gray(0.5, 0.7));
+        super(Params.FOLD_SYMBOL);
+        getStyleClass().add("fold-decoration");
         setFont(f);
         setManaged(false);
 
