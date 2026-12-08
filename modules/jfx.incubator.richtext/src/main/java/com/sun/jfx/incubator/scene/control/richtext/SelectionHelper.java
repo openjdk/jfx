@@ -202,7 +202,7 @@ public class SelectionHelper {
         }
     }
 
-    /// Generates comboned selection shapes.
+    /// Generates combined selection shapes.
     public void generate(
         PathElement[] top,
         PathElement[] bottom,

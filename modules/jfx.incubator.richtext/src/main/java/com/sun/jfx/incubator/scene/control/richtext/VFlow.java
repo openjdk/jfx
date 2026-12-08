@@ -99,6 +99,7 @@ import jfx.incubator.scene.control.richtext.skin.RichTextAreaSkin;
  *                ├─ dropTarget (Path) .drop-target
  *                ├─ caret (Path) .caret
  *                ├─ cells[]
+ *                │   └─ fold decoration (Text) .fold-decoration
  *                ├─ selection highlight (Path) .selection-highlight
  *                └─ caret line highlight (Path) .caret-line
  * </pre>
@@ -272,10 +273,6 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         setOrigin(new Origin(0, -contentPaddingTop));
         handleWrapText();
         setFoldingEnabled(false);
-//        setUnwrappedContentWidth(0.0);
-//        setOffsetX(0.0);
-//        requestControlLayout(true);
-//        control.select(TextPos.ZERO);
     }
 
     public void handleWrapText() {
@@ -530,7 +527,6 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                 top = getRangeTop();
             }
 
-            // FIX extend to right edge (TODO RTL) when more than one line is selected
             bottom = getRangeShape(end.index(), 0, end.offset());
             if (bottom == null) {
                 // outside of the viewport
@@ -1844,7 +1840,6 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     public void setFoldingEnabled(boolean on) {
         if (on) {
             if (foldController == null) {
-                // TODO refresh == layout control? check scroll bars
                 foldController = new FoldController(this);
                 getChildren().add(foldController.getGutter());
             }
@@ -1868,7 +1863,8 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     }
 
     /// Clears the selection if it intersects the range, moving the caret immediately after the folding range.
-    public void checkSelection(FoldRange f, boolean folded) {
+    /// CodeArea only.
+    public void checkSelection_CodeArea(FoldRange f, boolean folded) {
         SelectionSegment sel = control.getSelection();
         if (sel == null) {
             return;

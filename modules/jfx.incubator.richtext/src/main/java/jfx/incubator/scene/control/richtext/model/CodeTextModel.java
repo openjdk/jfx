@@ -147,7 +147,6 @@ public class CodeTextModel extends BasicTextModel {
      * @return the list of ranges, or null
      * @since 29
      */
-    // TODO perhaps it should not invalidate if the edit is after the range, but there is no way of signaling that.
     public List<FoldRange> getFoldRanges(int start, int end) {
         // the base model does not support code folding
         return null;
