@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -438,7 +439,7 @@ final class CssStyleHelper {
         resetInProgress = true;
 
         try {
-            resetProperties(styleable, cssMetaData -> !containsProperty(newCascadingStyles, cssMetaData));
+            resetProperties(styleable, cssMetaData -> !containsProperty(newCascadingStyles, cssMetaData), false);
 
             return cssSetProperties;
         } finally {
@@ -473,13 +474,32 @@ final class CssStyleHelper {
      * Resets the property to its initial value, but only if the property value is currently set by CSS;
      * that is, its style origin is either {@code INLINE}, {@code AUTHOR}, or {@code USER_AGENT}.
      * If the style origin is {@code null} or {@code USER}, we don't modify the property value.
+     * <p>
+     * If the reset fails, the property is tracked again, so a later pass can retry the reset.
      */
     private void resetToInitialValue(Styleable styleable, CssMetaData metadata, CalculatedValue initialValue) {
-        StyleableProperty styleableProperty = metadata.getStyleableProperty(styleable);
-        StyleOrigin styleOrigin = styleableProperty.getStyleOrigin();
+        try {
+            StyleableProperty styleableProperty = metadata.getStyleableProperty(styleable);
+            StyleOrigin styleOrigin = styleableProperty.getStyleOrigin();
 
-        if (styleOrigin != null && styleOrigin != StyleOrigin.USER) {
-            styleableProperty.applyStyle(initialValue.getOrigin(), initialValue.getValue());
+            if (styleOrigin != null && styleOrigin != StyleOrigin.USER) {
+                styleableProperty.applyStyle(initialValue.getOrigin(), initialValue.getValue());
+            }
+        } catch (Exception e) {
+            cacheContainer.cssSetProperties.put(metadata, initialValue);
+
+            final String msg = String.format("Failed to reset css [%s] on [%s] due to '%s'\n",
+                    metadata.getProperty(), styleable, e.getMessage());
+
+            List<CssParser.ParseError> errors = StyleManager.getErrors();
+            if (errors != null) {
+                errors.add(new CssParser.ParseError.PropertySetError(metadata, styleable, msg));
+            }
+
+            PlatformLogger logger = Logging.getCSSLogger();
+            if (logger.isLoggable(Level.WARNING)) {
+                logger.warning(msg);
+            }
         }
     }
 
@@ -938,67 +958,133 @@ final class CssStyleHelper {
             return;
         }
 
-        List<CssMetaData<? extends Styleable, ?>> styleables = node.getCssMetaData();
         resetProperties(node, cssMetaData ->
-                (cssMetaData == TransitionDefinitionCssMetaData.getInstance() || styleables.contains(cssMetaData))
-                && getCalculatedValue(node, cssMetaData, styleMap, transitionStates, cachedFont, cacheEntry) == SKIP);
+                getCalculatedValue(node, cssMetaData, styleMap, transitionStates, cachedFont, cacheEntry) == SKIP, true);
     }
 
     /**
      * Resets the properties set by CSS which are no longer styled, as decided by {@code isUnstyled}.
      * The transition property is reset first, as its value might affect the transitions
      * that are applied to other properties.
+     * <p>
+     * If the metadata of a property is no longer part of the {@code Styleable}
+     * (e.g. after the skin of a control was replaced), the metadata with the same CSS property name is used instead.
+     * If there is none, the property is not reset.
+     * <p>
+     * {@code requiresStyleable} must be {@code true} if {@code isUnstyled} accesses the property through the metadata,
+     * so it is only called for metadata that is still part of the {@code Styleable}.
      */
-    private void resetProperties(Styleable styleable, Predicate<CssMetaData> isUnstyled) {
+    private void resetProperties(Styleable styleable, Predicate<CssMetaData> isUnstyled, boolean requiresStyleable) {
+        Map<CssMetaData, CalculatedValue> cssSetProperties = cacheContainer.cssSetProperties;
+        List<CssMetaData<? extends Styleable, ?>> styleables = null;
         List<Entry<CssMetaData, CalculatedValue>> resetList = null;
+        List<Entry<CssMetaData, CalculatedValue>> replacedList = null;
 
-        Iterator<Entry<CssMetaData, CalculatedValue>> it = cacheContainer.cssSetProperties.entrySet().iterator();
+        // Reset properties.
+        Iterator<Entry<CssMetaData, CalculatedValue>> it = cssSetProperties.entrySet().iterator();
         while (it.hasNext()) {
             Entry<CssMetaData, CalculatedValue> entry = it.next();
             CssMetaData cssMetaData = entry.getKey();
-            if (!isUnstyled.test(cssMetaData) || !cssMetaData.isSettable(styleable)) {
+
+            if (!requiresStyleable && !isUnstyled.test(cssMetaData)) {
                 continue;
             }
 
-            if (resetList == null) {
-                resetList = new ArrayList<>();
+            if (styleables == null) {
+                styleables = new ArrayList<>(styleable.getCssMetaData());
             }
 
-            if (cssMetaData == TransitionDefinitionCssMetaData.getInstance()) {
-                resetList.addFirst(entry);
+            if (isStyleable(styleables, cssMetaData)) {
+                if ((requiresStyleable && !isUnstyled.test(cssMetaData)) || !cssMetaData.isSettable(styleable)) {
+                    continue;
+                }
+
+                if (resetList == null) {
+                    resetList = new ArrayList<>();
+                }
+
+                if (cssMetaData == TransitionDefinitionCssMetaData.getInstance()) {
+                    resetList.addFirst(entry);
+                } else {
+                    resetList.add(entry);
+                }
             } else {
-                resetList.add(entry);
+                CssMetaData currentMetaData = findCssMetaData(styleables, cssMetaData.getProperty());
+                if (currentMetaData != null) {
+                    if (replacedList == null) {
+                        replacedList = new ArrayList<>();
+                    }
+
+                    CalculatedValue value = new CalculatedValue(
+                            currentMetaData.getInitialValue(styleable), entry.getValue().getOrigin(), false);
+                    replacedList.add(Map.entry(currentMetaData, value));
+                }
             }
 
             it.remove();
         }
 
-        if (resetList == null) {
-            return;
-        }
-
-        for (Entry<CssMetaData, CalculatedValue> entry : resetList) {
-            CssMetaData cssMetaData = entry.getKey();
-            try {
-                resetToInitialValue(styleable, cssMetaData, entry.getValue());
-            } catch (Exception e) {
-                // Track the property again, so a later pass can retry the reset.
-                cacheContainer.cssSetProperties.put(cssMetaData, entry.getValue());
-
-                final String msg = String.format("Failed to reset css [%s] on [%s] due to '%s'\n",
-                        cssMetaData.getProperty(), styleable, e.getMessage());
-
-                List<CssParser.ParseError> errors = StyleManager.getErrors();
-                if (errors != null) {
-                    errors.add(new CssParser.ParseError.PropertySetError(cssMetaData, styleable, msg));
+        // Handle replaced next.
+        if (replacedList != null) {
+            for (Entry<CssMetaData, CalculatedValue> entry : replacedList) {
+                CssMetaData cssMetaData = entry.getKey();
+                if (cssSetProperties.containsKey(cssMetaData) || (resetList != null && containsKey(resetList, cssMetaData))) {
+                    continue;
                 }
 
-                PlatformLogger logger = Logging.getCSSLogger();
-                if (logger.isLoggable(Level.WARNING)) {
-                    logger.warning(msg);
+                if (isUnstyled.test(cssMetaData) && cssMetaData.isSettable(styleable)) {
+                    if (resetList == null) {
+                        resetList = new ArrayList<>();
+                    }
+
+                    resetList.add(entry);
+                } else {
+                    cssSetProperties.put(cssMetaData, entry.getValue());
                 }
             }
         }
+
+        // Handle reset last.
+        if (resetList != null) {
+            for (Entry<CssMetaData, CalculatedValue> entry : resetList) {
+                resetToInitialValue(styleable, entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    private boolean isStyleable(List<CssMetaData<? extends Styleable, ?>> styleables, CssMetaData cssMetaData) {
+        if (cssMetaData == TransitionDefinitionCssMetaData.getInstance()) {
+            return true;
+        }
+
+        for (int i = 0, max = styleables.size(); i < max; i++) {
+            if (styleables.get(i) == cssMetaData) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private boolean containsKey(List<Entry<CssMetaData, CalculatedValue>> entries, CssMetaData cssMetaData) {
+        for (int i = 0, max = entries.size(); i < max; i++) {
+            if (Objects.equals(entries.get(i).getKey(), cssMetaData)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private CssMetaData findCssMetaData(List<CssMetaData<? extends Styleable, ?>> styleables, String property) {
+        for (int i = 0, max = styleables.size(); i < max; i++) {
+            CssMetaData cssMetaData = styleables.get(i);
+            if (Objects.equals(cssMetaData.getProperty(), property)) {
+                return cssMetaData;
+            }
+        }
+
+        return null;
     }
 
     /**
