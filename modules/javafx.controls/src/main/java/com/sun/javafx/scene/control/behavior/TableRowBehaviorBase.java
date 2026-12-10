@@ -82,8 +82,14 @@ public abstract class TableRowBehaviorBase<T extends IndexedCell<?>> extends Cel
         final Control table = getCellContainer();
         if (table == null) return;
 
+        final T tableCell = getNode();
+
+        if (tableCell.isEmpty()) {
+            return;
+        }
+
         int count = getItemCount();
-        if (getNode().getIndex() >= count) {
+        if (tableCell.getIndex() < 0 || tableCell.getIndex() >= count) {
             return;
         }
 

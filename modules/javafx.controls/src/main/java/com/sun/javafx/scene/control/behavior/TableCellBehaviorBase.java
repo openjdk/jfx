@@ -106,11 +106,13 @@ public abstract class TableCellBehaviorBase<S, T, TC extends TableColumnBase<S, 
         final C tableCell = getNode();
 
         int count = getItemCount();
-        if (tableCell.getIndex() >= count) return;
+        if (tableCell.getIndex() < 0 || tableCell.getIndex() >= count) return;
 
         // If the mouse event is not contained within this tableCell, then
         // we don't want to react to it.
-        if (! tableCell.contains(x, y)) return;
+        if (tableCell.isEmpty() || !tableCell.contains(x, y)) {
+            return;
+        }
 
         TableSelectionModel<S> sm = getSelectionModel();
         if (sm == null) return;

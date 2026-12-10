@@ -210,13 +210,13 @@ public abstract class CellBehaviorBase<T extends IndexedCell<?>> extends Behavio
         final T cell = getNode();
 
         int count = getItemCount();
-        if (cell.getIndex() >= count) {
+        if (cell.getIndex() < 0 || cell.getIndex() >= count) {
             return;
         }
 
         // If the mouse event is not contained within this TreeCell, then
         // we don't want to react to it.
-        if (!cell.contains(x, y)) {
+        if (cell.isEmpty() || !cell.contains(x, y)) {
             return;
         }
 

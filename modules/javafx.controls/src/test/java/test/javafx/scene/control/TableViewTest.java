@@ -6752,7 +6752,7 @@ public class TableViewTest {
         MouseEventFirer mouse = new MouseEventFirer(row);
         assertDoesNotThrow(() -> mouse.fireMousePressAndRelease(2));
     }
-  
+
     @Test
     void testRefreshShouldUpdateCellsInPile() {
         TableColumn<Person, String> firstNameCol = new TableColumn<>("First Name");

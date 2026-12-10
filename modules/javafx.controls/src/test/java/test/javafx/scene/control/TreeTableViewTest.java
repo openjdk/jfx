@@ -7962,6 +7962,7 @@ public class TreeTableViewTest {
         assertDoesNotThrow(() -> mouse.fireMousePressAndRelease(2));
     }
 
+    @Test
     public void testGetTreeItem() {
         List<TreeItem<String>> treeItems = new ArrayList<>(20);
         for (int i = 0; i < 20; i++) {
