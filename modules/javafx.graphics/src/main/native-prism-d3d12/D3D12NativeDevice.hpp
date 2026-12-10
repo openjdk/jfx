@@ -125,7 +125,7 @@ public:
     void SetCompositeMode(CompositeMode mode);
     void UnsetPixelShader();
     void SetPixelShader(const NIPtr<NativeShader>& ps);
-    void SetRenderTarget(const NIPtr<NativeRenderTarget>& target, bool enableDepthTest);
+    bool SetRenderTarget(const NIPtr<NativeRenderTarget>& target, bool enableDepthTest);
     void SetScissor(bool enabled, int x1, int y1, int x2, int y2);
     bool SetShaderConstants(const NIPtr<NativeShader>& shader, const char* name, const void* data, size_t size);
     void SetTexture(uint32_t unit, const NIPtr<NativeTexture>& texture);

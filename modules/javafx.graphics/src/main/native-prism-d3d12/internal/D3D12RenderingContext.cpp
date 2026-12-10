@@ -873,7 +873,7 @@ void RenderingContext::UnsetRenderTargetIfSet(IRenderTarget* rt)
     }
 }
 
-void RenderingContext::SetRenderTarget(const NIPtr<IRenderTarget>& renderTarget)
+bool RenderingContext::SetRenderTarget(const NIPtr<IRenderTarget>& renderTarget)
 {
     if (renderTarget == mRenderTarget.Get())
     {
@@ -888,7 +888,8 @@ void RenderingContext::SetRenderTarget(const NIPtr<IRenderTarget>& renderTarget)
             mRenderTarget.ClearApplied();
         }
 
-        return;
+        // notify Prism RT did not change
+        return false;
     }
 
     if (mClearOptState.clearDelayed)
@@ -905,7 +906,7 @@ void RenderingContext::SetRenderTarget(const NIPtr<IRenderTarget>& renderTarget)
     // this clears any leftover RT references there and ensures Render Thread refers to the same RT as we do
     AddToRTPayload(mRenderTarget);
 
-    if (!renderTarget) return;
+    if (!renderTarget) return true;
 
     // D3D9 behavior emulation - setting a new RenderTarget should disable
     // scissor testing and set the viewport to RT dimensions
@@ -934,6 +935,8 @@ void RenderingContext::SetRenderTarget(const NIPtr<IRenderTarget>& renderTarget)
     mPipelineState.SetMSAASamples(renderTarget->GetMSAASamples());
 
     mUsedRTs.insert(renderTarget);
+
+    return true;
 }
 
 void RenderingContext::SetScissor(bool enabled, const D3D12_RECT& scissor)

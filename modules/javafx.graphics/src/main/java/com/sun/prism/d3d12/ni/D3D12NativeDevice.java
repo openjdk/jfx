@@ -60,7 +60,7 @@ public final class D3D12NativeDevice extends D3D12NativeObject {
     private native void nRenderQuads(long ptr, float[] vertices, byte[] colors, int elementCount);
     private native void nSetCompositeMode(long ptr, int compositeMode);
     private native void nSetPixelShader(long ptr, long pixelShaderPtr);
-    private native void nSetRenderTarget(long ptr, long renderTargetPtr, boolean enableDepthTest);
+    private native boolean nSetRenderTarget(long ptr, long renderTargetPtr, boolean enableDepthTest);
     private native void nSetScissor(long ptr, boolean enabled, int x1, int y1, int x2, int y2);
     private native boolean nSetShaderConstantsF(long ptr, long shaderPtr, String name, FloatBuffer buf, int off, int count);
     private native boolean nSetShaderConstantsI(long ptr, long shaderPtr, String name, IntBuffer buf, int off, int count);
@@ -178,8 +178,9 @@ public final class D3D12NativeDevice extends D3D12NativeObject {
         else nSetPixelShader(ptr, pixelShader.getPtr());
     }
 
-    public void setRenderTarget(D3D12NativeRenderTarget renderTarget, boolean enableDepthTest) {
-        nSetRenderTarget(ptr, renderTarget.getPtr(), enableDepthTest);
+    // setRenderTarget will return "true" if RT was changed, false if not
+    public boolean setRenderTarget(D3D12NativeRenderTarget renderTarget, boolean enableDepthTest) {
+        return nSetRenderTarget(ptr, renderTarget.getPtr(), enableDepthTest);
     }
 
     public void setScissor(boolean enabled, int x1, int y1, int x2, int y2) {

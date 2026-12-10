@@ -122,8 +122,11 @@ class D3D12Context extends BaseShaderContext {
         mCurrentRT = (D3D12RTTexture)target;
 
         // follows D3D9 - setRenderTarget will also reset viewport as per D3D9 spec
-        mDevice.setRenderTarget(mCurrentRT.getNativeRenderTarget(), depthTest);
-        resetLastClip(mState);
+        if (mDevice.setRenderTarget(mCurrentRT.getNativeRenderTarget(), depthTest)) {
+            // setRenderTarget returned true, which means the RT changed
+            // to keep the state consistent we also reset the clip here
+            resetLastClip(mState);
+        }
 
         int w = mCurrentRT.getWidth();
         int h = mCurrentRT.getHeight();

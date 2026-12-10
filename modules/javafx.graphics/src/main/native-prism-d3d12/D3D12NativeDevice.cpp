@@ -549,10 +549,13 @@ void NativeDevice::SetPixelShader(const NIPtr<NativeShader>& ps)
     mCurrent2DShader = ps;
 }
 
-void NativeDevice::SetRenderTarget(const NIPtr<NativeRenderTarget>& target, bool enableDepthTest)
+bool NativeDevice::SetRenderTarget(const NIPtr<NativeRenderTarget>& target, bool enableDepthTest)
 {
     target->SetDepthTestEnabled(enableDepthTest);
-    mRenderingContext->SetRenderTarget(target);
+
+    // this will return true if render target actually changed, or false if it did not
+    // we return this higher up to keep Prism state consistent
+    return mRenderingContext->SetRenderTarget(target);
 }
 
 void NativeDevice::SetScissor(bool enabled, int x1, int y1, int x2, int y2)
@@ -1074,16 +1077,16 @@ JNIEXPORT void JNICALL Java_com_sun_prism_d3d12_ni_D3D12NativeDevice_nSetPixelSh
     D3D12::GetNIObject<D3D12::NativeDevice>(ptr)->SetPixelShader(ps);
 }
 
-JNIEXPORT void JNICALL Java_com_sun_prism_d3d12_ni_D3D12NativeDevice_nSetRenderTarget
+JNIEXPORT jboolean JNICALL Java_com_sun_prism_d3d12_ni_D3D12NativeDevice_nSetRenderTarget
     (JNIEnv* env, jobject obj, jlong ptr, jlong renderTargetPtr, jboolean enableDepthTest)
 {
-    if (!ptr) return;
-    if (!renderTargetPtr) return;
+    if (!ptr) return false;
+    if (!renderTargetPtr) return false;
 
     const D3D12::NIPtr<D3D12::NativeRenderTarget>& renderTarget = D3D12::GetNIObject<D3D12::NativeRenderTarget>(renderTargetPtr);
-    if (!renderTarget) return;
+    if (!renderTarget) return false;
 
-    D3D12::GetNIObject<D3D12::NativeDevice>(ptr)->SetRenderTarget(renderTarget, static_cast<bool>(enableDepthTest));
+    return D3D12::GetNIObject<D3D12::NativeDevice>(ptr)->SetRenderTarget(renderTarget, static_cast<bool>(enableDepthTest));
 }
 
 JNIEXPORT void JNICALL Java_com_sun_prism_d3d12_ni_D3D12NativeDevice_nSetScissor
