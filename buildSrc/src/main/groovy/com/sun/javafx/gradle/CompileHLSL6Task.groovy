@@ -32,6 +32,7 @@ import javax.inject.Inject
 class CompileHLSL6Task extends NativeCompileTask {
     private String shaderCompiler;
     private Map<String, String> projectEnv;
+    private boolean isDebugNative;
     @Optional @InputDirectory File shaderIncludeDir;
 
     @Inject
@@ -48,19 +49,21 @@ class CompileHLSL6Task extends NativeCompileTask {
         super.prepareCompile();
         shaderCompiler = project.DXC.toString();
         projectEnv = fetchWinNativeCompileEnv();
+        isDebugNative = project.getProperty("IS_DEBUG_NATIVE");
     }
 
     protected void doCompile(File sourceFile, File outputFile){
         final String _shaderCompiler = shaderCompiler;
         final Map<String, String> _projectEnv = projectEnv;
         final File _shaderIncludeDir = shaderIncludeDir;
+        final boolean _isDebugNative = isDebugNative;
 
         def DEBUG_FLAGS = [ "/Zi", "/Qembed_debug", "/O0" ]
         def cmd = [_shaderCompiler, "/T", "ps_6_0", "/Fo", "$outputFile"];
         if (_shaderIncludeDir != null) {
             cmd.addAll(["/I", _shaderIncludeDir.toString()]);
         }
-        if (project.getProperty("IS_DEBUG_NATIVE")) {
+        if (_isDebugNative) {
             cmd.addAll(DEBUG_FLAGS);
         }
         cmd.add("$sourceFile");

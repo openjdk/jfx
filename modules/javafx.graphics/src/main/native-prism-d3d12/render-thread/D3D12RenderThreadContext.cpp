@@ -370,6 +370,8 @@ void RenderThreadContext::Dispatch(uint32_t x, uint32_t y, uint32_t z)
 void RenderThreadContext::UpdateSmallBuffer(const NIPtr<Internal::ITrackedResource>& dstBuffer,
                                             const void* srcData, size_t srcDataSize)
 {
+    if (!srcData) return;
+
     RingBuffer::Region region = PushToDataRingBuffer(srcData, srcDataSize);
     if (!region) return;
 

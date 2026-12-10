@@ -114,7 +114,11 @@ public:
         , srcData(this->allocator.Allocate(static_cast<uint32_t>(srcDataSize)))
         , dstResource(dstResource)
     {
-        memcpy(this->srcData, srcDataPtr, srcDataSize);
+        // TODO: Propagate allocation failure to prevent enqueueing the call
+        if (srcData)
+        {
+            memcpy(this->srcData, srcDataPtr, srcDataSize);
+        }
     }
 
     ~CopyToBufferSmallArgs()

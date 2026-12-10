@@ -33,10 +33,12 @@ import com.sun.prism.d3d12.ni.D3D12NativeTexture;
 
 class D3D12TextureData implements Disposer.Record {
 
+    private D3D12Context mContext;
     private D3D12NativeTexture mTexture;
     private D3D12NativeRenderTarget mRenderTarget;
 
-    D3D12TextureData(D3D12NativeTexture tex, D3D12NativeRenderTarget rt, int width, int height, PixelFormat format) {
+    D3D12TextureData(D3D12Context ctx, D3D12NativeTexture tex, D3D12NativeRenderTarget rt, int width, int height, PixelFormat format) {
+        mContext = ctx;
         mTexture = tex;
         mRenderTarget = rt;
 
@@ -53,6 +55,18 @@ class D3D12TextureData implements Disposer.Record {
 
     @Override
     public void dispose() {
+        if (mTexture != null) {
+            int slot = mContext.getTextureBoundSlot(mTexture);
+            if (slot >= 0) {
+                // disposing a bound texture might be done before its been used and buffered vertices were consumed
+                // see WebView's WebPage.copyArea for example
+                // This guarantees the texture will be queued for consumption in the RenderThread
+                mContext.flushVertexBuffer();
+                // unbinds the texture from the D3D12 RenderingContext
+                mContext.updateTexture(slot, null);
+            }
+        }
+
         if (isRTT()) {
             PrismTrace.rttDisposed(mRenderTarget.getPtr());
             mRenderTarget.dispose();

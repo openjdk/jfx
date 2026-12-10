@@ -698,6 +698,7 @@ bool NativeDevice::Blit(const NIPtr<NativeRenderTarget>& srcRT, const Coords_Box
 
         // restore original context parameters
         mRenderingContext->RestoreStashedParameters();
+        MarkDisposed(intermediateTexture);
     }
 
     return true;

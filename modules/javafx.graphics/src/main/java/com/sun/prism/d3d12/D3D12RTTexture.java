@@ -64,7 +64,7 @@ public class D3D12RTTexture extends D3D12Texture implements RTTexture, ReadbackR
 
         return new D3D12RTTexture(new D3D12Resource<D3D12TextureData>(
                                       new D3D12TextureData(
-                                         tex, rt, physWidth, physHeight, format
+                                         context, tex, rt, physWidth, physHeight, format
                                       )
                                   ),
                                   context,

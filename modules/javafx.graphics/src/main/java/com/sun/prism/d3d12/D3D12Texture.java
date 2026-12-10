@@ -57,7 +57,7 @@ class D3D12Texture extends BaseTexture<D3D12Resource<D3D12TextureData>> {
                                       int contentWidth, int contentHeight) {
         return new D3D12Texture(new D3D12Resource<D3D12TextureData>(
                                     new D3D12TextureData(
-                                        nativeTexture, null, nativeTexture.getWidth(), nativeTexture.getHeight(), format
+                                        context, nativeTexture, null, nativeTexture.getWidth(), nativeTexture.getHeight(), format
                                     )
                                 ),
                                 context,

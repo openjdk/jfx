@@ -43,6 +43,7 @@ import com.sun.prism.impl.PrismSettings;
 import com.sun.prism.impl.ps.BaseShaderContext;
 import com.sun.prism.ps.Shader;
 import com.sun.prism.d3d12.ni.D3D12NativeDevice;
+import com.sun.prism.d3d12.ni.D3D12NativeTexture;
 
 
 class D3D12Context extends BaseShaderContext {
@@ -52,10 +53,13 @@ class D3D12Context extends BaseShaderContext {
     private D3D12RTTexture mCurrentRT;
     private State mState;
     private Vec3d mCameraPos = new Vec3d();
+
     private static final Affine3D mScratchAffine3DTx = new Affine3D();
+    private static double[] tempAdjustClipSpaceMat = new double[16];
+
     private GeneralTransform3D mScratchTx = new GeneralTransform3D();
     private GeneralTransform3D mViewProjTx = new GeneralTransform3D();
-    private static double[] tempAdjustClipSpaceMat = new double[16];
+    private D3D12NativeTexture[] mBoundTextures = new D3D12NativeTexture[4];
 
     D3D12Context(D3D12NativeDevice device, Screen screen, D3D12ResourceFactory factory) {
         super(screen, factory, NUM_QUADS);
@@ -91,6 +95,17 @@ class D3D12Context extends BaseShaderContext {
         m[11] = (m[11] + m[15])/2;
         projViewTx.set(m);
         return projViewTx;
+    }
+
+    int getTextureBoundSlot(D3D12NativeTexture tex) {
+        if (checkDisposed()) return -1;
+
+        for (int i = 0; i < mBoundTextures.length; ++i) {
+            if (tex == mBoundTextures[i]) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     @Override
@@ -154,8 +169,10 @@ class D3D12Context extends BaseShaderContext {
             }
             texture.getNativeTexture().setSamplerParameters(wrapMode, tex.getLinearFiltering());
             mDevice.setTexture(texUnit, texture.getNativeTexture());
+            mBoundTextures[texUnit] = texture.getNativeTexture();
         } else {
             mDevice.setTexture(texUnit, null);
+            mBoundTextures[texUnit] = null;
         }
     }
 
