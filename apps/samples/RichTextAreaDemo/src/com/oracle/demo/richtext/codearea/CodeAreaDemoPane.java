@@ -135,6 +135,14 @@ public class CodeAreaDemoPane extends BorderPane {
             control.setTabSize(v);
         });
 
+        CheckBox useContentHeight = new CheckBox("use content height");
+        FX.name(useContentHeight, "useContentHeight");
+        useContentHeight.selectedProperty().bindBidirectional(control.useContentHeightProperty());
+
+        CheckBox useContentWidth = new CheckBox("use content width");
+        FX.name(useContentWidth, "useContentWidth");
+        useContentWidth.selectedProperty().bindBidirectional(control.useContentWidthProperty());
+
         CheckBox customPopup = new CheckBox("custom popup menu");
         FX.name(customPopup, "customPopup");
         customPopup.selectedProperty().addListener((_, _, v) -> {
@@ -245,6 +253,8 @@ public class CodeAreaDemoPane extends BorderPane {
         op.option(syntax);
         op.label("Tab Size:");
         op.option(tabSize);
+        op.option(useContentHeight);
+        op.option(useContentWidth);
         op.option(wrapText);
 
         setCenter(vsplit);

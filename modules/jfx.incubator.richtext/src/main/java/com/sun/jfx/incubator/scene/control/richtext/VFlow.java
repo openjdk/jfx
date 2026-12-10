@@ -135,6 +135,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     private double contentPaddingLeft;
     private double contentPaddingRight;
     private double leftSide;
+    private double foldWidth;
     private double rightSide;
     private boolean inReflow;
     private double unwrappedContentWidth;
@@ -1269,6 +1270,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             double w =
                 arrangement().getUnwrappedWidth() +
                 snapSizeX(leftSide) +
+                snapSizeX(foldWidth) +
                 snapSizeX(rightSide) +
                 contentPaddingLeft +
                 contentPaddingRight +
@@ -1296,7 +1298,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         if (control.isUseContentHeight()) {
             double h = snapSizeY(Math.max(Params.LAYOUT_MIN_HEIGHT, arrangement().bottomHeight())) + snappedTopInset() + snappedBottomInset();
             if (hscroll.isVisible()) {
-                h += hscroll.prefHeight(width);
+                h = snapSizeY(h + hscroll.prefHeight(width));
             }
             return h;
         }
@@ -1306,9 +1308,9 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     @Override
     protected double computePrefWidth(double height) {
         if (control.isUseContentWidth()) {
-            double w = contentWidth() + leftSide + rightSide + snappedLeftInset() + snappedRightInset();
+            double w = snapSizeX(contentWidth() + leftSide + rightSide + foldWidth + snappedLeftInset() + snappedRightInset());
             if (vscroll.isVisible()) {
-                w += vscroll.prefWidth(height);
+                w = snapSizeX(w + vscroll.prefWidth(height));
             }
             return w;
         }
@@ -1396,6 +1398,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         SideDecorator rightDecorator = control.getRightDecorator();
         leftSide = computeSideWidth(leftDecorator);
         rightSide = computeSideWidth(rightDecorator);
+        foldWidth = foldController == null ? 0.0 : snapSizeX(foldController.getWidth());
 
         int paragraphCount = getParagraphCount();
         boolean useContentHeight = control.isUseContentHeight();
@@ -1404,7 +1407,6 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         double height = getHeight();
         double vsbWidth = vscroll.isVisible() ? vscroll.prefWidth(-1) : 0.0;
         double hsbHeight = hscroll.isVisible() ? hscroll.prefHeight(-1) : 0.0;
-        double foldWidth = foldController == null ? 0.0 : foldController.getWidth();
 
         double maxWidth; // max width to apply before the layout (or replace with cell's preferred width?)
         if (wrap) {
@@ -1744,7 +1746,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             }
         }
 
-        RichTextAreaHelper.setDocumentArea(control, leftSide + padLeft, padTop, viewPortWidth, vportH);
+        RichTextAreaHelper.setDocumentArea(control, leftSide + padLeft + foldWidth, padTop, viewPortWidth, vportH);
     }
 
     public Bounds documentArea() {

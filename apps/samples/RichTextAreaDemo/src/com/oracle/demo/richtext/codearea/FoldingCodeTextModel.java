@@ -45,11 +45,6 @@ public class FoldingCodeTextModel extends CodeTextModel {
     public FoldingCodeTextModel() {
     }
 
-    @Override
-    public boolean isFoldingSupported() {
-        return true;
-    }
-
     static class Fold {
         public final int start;
         public int end = -1;

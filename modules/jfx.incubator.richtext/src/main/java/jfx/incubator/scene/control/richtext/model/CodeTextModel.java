@@ -124,20 +124,9 @@ public class CodeTextModel extends BasicTextModel {
     }
 
     /**
-     * Determines whether the model supports code folding.
-     * When this method returns {@code true}, the folding regions can be queried
-     * through {@link #getFoldRanges(int, int)}.
-     *
-     * @return whether the model supports code folding
-     * @since 29
-     */
-    public boolean isFoldingSupported() {
-        // the base model does not support code folding
-        return false;
-    }
-
-    /**
-     * Returns the list of fold ranges between the start and end positions.
+     * Returns the list of fold ranges starting within the specified range.
+     * Nested ranges are allowed, but must have distinct {@code start} indexes.
+     * A {@code null} return value indicates that the model does not support folding.
      * The ranges should be considered transient - they stop being valid once a paragraph is added or removed.
      * The order of ranges in the list is not important.
      * This method may return null when folding ranges are not available or code folding is not supported.

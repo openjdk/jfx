@@ -152,6 +152,7 @@ public class CodeArea extends RichTextArea {
 
     /**
      * Determines whether the code folding UI is enabled.
+     * Disabling previously enabled folding results in removing the UI and clearing any collapsed ranges.
      *
      * @return the property that controls whether the code folding UI is enabled
      * @defaultValue false

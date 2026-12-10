@@ -150,7 +150,7 @@ public class FoldController implements StyledTextModel.Listener {
             t.setFolded(folded);
             t.setRange(f);
 
-            RichUtils.layoutInArea(t, 0, c.getY(), getWidth(), c.getHeight());
+            RichUtils.layoutInArea(t, 0, c.getY(), getWidth(), c.getCellHeight());
             n++;
         }
 
@@ -168,6 +168,9 @@ public class FoldController implements StyledTextModel.Listener {
         if (collapsed == null) {
             return;
         }
+        
+        // FIX an edit has likely changed the ranges
+
         int min = ch.getStart().index();
         int max = ch.getEnd().index();
         // expand if the edit is within any collapsed range
