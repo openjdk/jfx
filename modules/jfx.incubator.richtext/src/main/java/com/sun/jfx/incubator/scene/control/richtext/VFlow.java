@@ -440,6 +440,14 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
     public void handleSelectionChange() {
         setSuppressBlink(true);
+        if (foldController != null) {
+            TextPos caret = control.getCaretPosition();
+            if (caret != null) {
+                if (foldController.expand(caret.index())) {
+                    invalidateLayout();
+                }
+            }
+        }
         updateCaretAndSelection();
         scrollCaretToVisible();
         setSuppressBlink(false);

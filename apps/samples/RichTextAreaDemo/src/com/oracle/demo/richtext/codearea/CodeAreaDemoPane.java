@@ -381,7 +381,10 @@ public class CodeAreaDemoPane extends BorderPane {
                 a: 1,
                 b: 2,
                 c: {
-                    d: "yo"
+                    d: "yo",
+                    dd: {
+                        x: 0
+                    }
                 },
                 e: {
                     f: true,

@@ -65,6 +65,9 @@ public class CodeAreaWindow extends Stage {
         FX.item(mb, "Close Window", this::hide);
         FX.separator(mb);
         FX.item(mb, "Quit", () -> Platform.exit());
+        // model
+        FX.menu(mb, "Model");
+        FX.item(mb, "Select Range", this::openSelectDialog);
         // theme
         FX.menu(mb, "Theme");
         FX.item(mb, "modena.css", this::useModena);
@@ -133,5 +136,9 @@ public class CodeAreaWindow extends Stage {
 
     private void useModena() {
         Application.setUserAgentStylesheet(Application.STYLESHEET_MODENA);
+    }
+
+    private void openSelectDialog() {
+        new SelectDialog(this).show();
     }
 }

@@ -168,7 +168,7 @@ public class FoldController implements StyledTextModel.Listener {
         if (collapsed == null) {
             return;
         }
-        
+
         // FIX an edit has likely changed the ranges
 
         int min = ch.getStart().index();
@@ -204,9 +204,6 @@ public class FoldController implements StyledTextModel.Listener {
             collapsed.remove(f);
         } else {
             // collapse
-            if (collapsed == null) {
-                collapsed = new ArrayList<>();
-            }
             insert(f);
         }
         t.setFolded(!folded);
@@ -215,6 +212,9 @@ public class FoldController implements StyledTextModel.Listener {
 
     private void insert(FoldRange fold) {
         int ix = fold.start();
+        if (collapsed == null) {
+            collapsed = new ArrayList<>();
+        }
         int sz = collapsed.size();
         // TODO optimize: use binary search
         for (int i = 0; i < sz; i++) {
@@ -225,5 +225,21 @@ public class FoldController implements StyledTextModel.Listener {
             }
         }
         collapsed.add(fold);
+    }
+
+    /// Expands all collapsed ranges that include the specified model index.
+    /// Returns true if the layout needs to be updated.
+    public boolean expand(int modelIndex) {
+        boolean rv = false;
+        if (collapsed != null) {
+            for (int i = collapsed.size() - 1; i >= 0; i--) {
+                FoldRange f = collapsed.get(i);
+                if (f.contains(modelIndex) && (f.start() != modelIndex)) {
+                    collapsed.remove(i);
+                    rv = true;
+                }
+            }
+        }
+        return rv;
     }
 }
