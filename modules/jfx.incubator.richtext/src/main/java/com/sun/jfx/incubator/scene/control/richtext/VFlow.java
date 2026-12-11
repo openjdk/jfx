@@ -1006,7 +1006,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         scrollHorizontalToVisible(x);
     }
 
-    public void scrollCaretInView(double hor, double ver) {
+    public void scrollCaretInView(double hFraction, double vFraction) {
         TextPos caret = control.getCaretPosition();
         if (caret == null) {
             return;
@@ -1024,12 +1024,12 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             }
         }
 
-        double targety = viewPortHeight * ver;
+        double targety = viewPortHeight * vFraction;
         double dy = ((targety < (viewPortHeight / 2.0)) ? c.getMinY() : c.getMaxY()) - targety;
         scrollVerticalPixels(dy);
 
         if (!control.isWrapText()) {
-            double targetx = viewPortWidth * hor;
+            double targetx = viewPortWidth * hFraction;
             double x = ((targetx < (viewPortWidth / 2.0)) ? c.getMinX() : c.getMaxX()) - targetx;
             setOffsetX(x);
         }
