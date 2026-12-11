@@ -2694,4 +2694,24 @@ public class RichTextArea extends Control {
             documentAreaPropertyImpl().set(b);
         }
     }
+
+    /**
+     * Attempts to scroll the caret to the location within the viewport determined by the fraction alongside each axis.
+     * For example, calling this method with (0, 0.5) positions the caret at the left side halfway down vertically.
+     * Both parameters are clamped to be within [0.0 ... 1.0] range, {@link Double#NaN} is treated as 0.0.
+     * The {@code horFraction} parameter is ignored when {@link #wrapTextProperty()} is {@code true}.
+     * This method is a no-op when the skin or the selection is {@code null}.
+     *
+     * @param hFraction the fraction of the viewport width
+     * @param vFraction the fraction of the viewport height
+     * @since 28
+     */
+    public final void scrollCaretInView(double hFraction, double vFraction) {
+        VFlow f = RichTextAreaSkinHelper.getVFlow(this);
+        if (f != null) {
+            hFraction = RichUtils.normalizeFraction(hFraction);
+            vFraction = RichUtils.normalizeFraction(vFraction);
+            f.scrollCaretInView(hFraction, vFraction);
+        }
+    }
 }
