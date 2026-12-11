@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, 2024, Oracle and/or its affiliates.
+ * Copyright (c) 2023, 2026, Oracle and/or its affiliates.
  * All rights reserved. Use is subject to license terms.
  *
  * This file is available and licensed under the following license:
@@ -32,6 +32,8 @@
 
 package com.oracle.demo.richtext.codearea;
 
+import java.text.MessageFormat;
+import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
@@ -39,11 +41,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuBar;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
-import com.oracle.demo.richtext.rta.RichTextAreaWindow;
 import com.oracle.demo.richtext.util.FX;
-import jfx.incubator.scene.control.richtext.RichTextArea;
+import jfx.incubator.scene.control.richtext.SelectionSegment;
 import jfx.incubator.scene.control.richtext.TextPos;
-import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 
 /**
  * CodeArea Demo window
@@ -51,21 +51,27 @@ import jfx.incubator.scene.control.richtext.model.CodeTextModel;
  * @author Andy Goryachev
  */
 public class CodeAreaWindow extends Stage {
-    private CodeTextModel model;
     public final CodeAreaDemoPane demoPane;
     public final Label status;
 
-    public CodeAreaWindow(CodeTextModel m) {
-        model = (m == null ? new CodeTextModel() : m);
-        demoPane = new CodeAreaDemoPane(model);
+    public CodeAreaWindow() {
+        demoPane = new CodeAreaDemoPane();
 
         MenuBar mb = new MenuBar();
+        // file
         FX.menu(mb, "File");
         FX.item(mb, "New Window", this::newWindow);
         FX.separator(mb);
         FX.item(mb, "Close Window", this::hide);
         FX.separator(mb);
         FX.item(mb, "Quit", () -> Platform.exit());
+        // model
+        FX.menu(mb, "Model");
+        FX.item(mb, "Select Range", this::openSelectDialog);
+        // theme
+        FX.menu(mb, "Theme");
+        FX.item(mb, "modena.css", this::useModena);
+        FX.item(mb, "caspian.css", this::useCaspian);
 
         status = new Label();
         status.setPadding(new Insets(2, 10, 2, 10));
@@ -84,31 +90,55 @@ public class CodeAreaWindow extends Stage {
         setWidth(1200);
         setHeight(600);
 
-        demoPane.control.caretPositionProperty().addListener((x) -> updateStatus());
+        demoPane.control.selectionProperty().addListener((_,_,_) -> updateStatus());
     }
 
-    protected void updateStatus() {
-        RichTextArea t = demoPane.control;
-        TextPos p = t.getCaretPosition();
+    private void updateStatus() {
+        SelectionSegment sel = demoPane.control.getSelection();
+        String s = formatStatus(sel);
+        status.setText(s);
+    }
 
-        StringBuilder sb = new StringBuilder();
-
-        if (p != null) {
-            sb.append(" line=").append(p.index());
-            sb.append(" col=").append(p.offset());
+    private String formatStatus(SelectionSegment sel) {
+        if (sel == null) {
+            return null;
+        } else if (sel.isCollapsed()) {
+            TextPos p = sel.getCaret();
+            return MessageFormat.format(" line: {0} column: {1}", p.index() + 1, p.offset() + 1);
+        } else {
+            TextPos p0 = sel.getMin();
+            TextPos p1 = sel.getMax();
+            return MessageFormat.format(
+                " selected: {0}:{1} - {2}:{3}",
+                p0.index() + 1,
+                p0.offset() + 1,
+                p1.index() + 1,
+                p1.offset() + 1
+            );
         }
-
-        status.setText(sb.toString());
     }
 
-    protected void newWindow() {
+    private void newWindow() {
         double offset = 20;
 
-        CodeAreaWindow w = new CodeAreaWindow(model);
+        CodeAreaWindow w = new CodeAreaWindow();
         w.setX(getX() + offset);
         w.setY(getY() + offset);
         w.setWidth(getWidth());
         w.setHeight(getHeight());
         w.show();
+        w.demoPane.control.setFont(demoPane.control.getFont());
+    }
+
+    private void useCaspian() {
+        Application.setUserAgentStylesheet(Application.STYLESHEET_CASPIAN);
+    }
+
+    private void useModena() {
+        Application.setUserAgentStylesheet(Application.STYLESHEET_MODENA);
+    }
+
+    private void openSelectDialog() {
+        new SelectDialog(this).show();
     }
 }

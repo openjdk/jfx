@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, 2024, Oracle and/or its affiliates.
+ * Copyright (c) 2023, 2026, Oracle and/or its affiliates.
  * All rights reserved. Use is subject to license terms.
  *
  * This file is available and licensed under the following license:
@@ -34,6 +34,7 @@ package com.oracle.demo.richtext.codearea;
 
 import java.nio.charset.Charset;
 import java.util.Base64;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -56,6 +57,7 @@ import javafx.util.StringConverter;
 import com.oracle.demo.richtext.rta.FontOption;
 import com.oracle.demo.richtext.rta.ROptionPane;
 import com.oracle.demo.richtext.util.FX;
+import com.oracle.demo.richtext.util.NamedValue;
 import jfx.incubator.scene.control.richtext.CodeArea;
 import jfx.incubator.scene.control.richtext.SyntaxDecorator;
 import jfx.incubator.scene.control.richtext.TextPos;
@@ -69,12 +71,14 @@ import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
  * @author Andy Goryachev
  */
 public class CodeAreaDemoPane extends BorderPane {
+    public final static SimpleObjectProperty<CodeTextModel> modelProperty = new SimpleObjectProperty<>(new CodeTextModel());
     public final ROptionPane op;
     public final CodeArea control;
 
-    public CodeAreaDemoPane(CodeTextModel m) {
+    public CodeAreaDemoPane() {
         FX.name(this, "CodeAreaDemoPane");
-        control = new CodeArea(m);
+        control = new CodeArea();
+        control.modelProperty().bind(modelProperty);
 
         SplitPane hsplit = new SplitPane(control, pane());
         FX.name(hsplit, "hsplit");
@@ -94,6 +98,10 @@ public class CodeAreaDemoPane extends BorderPane {
         FX.name(editable, "editable");
         editable.selectedProperty().bindBidirectional(control.editableProperty());
 
+        CheckBox foldingEnabled = new CheckBox("folding enabled");
+        FX.name(foldingEnabled, "foldingEnabled");
+        foldingEnabled.selectedProperty().bindBidirectional(control.foldingEnabledProperty());
+
         CheckBox wrapText = new CheckBox("wrap text");
         FX.name(wrapText, "wrapText");
         wrapText.selectedProperty().bindBidirectional(control.wrapTextProperty());
@@ -104,7 +112,7 @@ public class CodeAreaDemoPane extends BorderPane {
 
         CheckBox fatCaret = new CheckBox("fat caret");
         FX.name(fatCaret, "fatCaret");
-        fatCaret.selectedProperty().addListener((s, p, on) -> {
+        fatCaret.selectedProperty().addListener((_, _, on) -> {
             Node n = control.lookup(".caret");
             if (n != null) {
                 if (on) {
@@ -123,13 +131,21 @@ public class CodeAreaDemoPane extends BorderPane {
         ComboBox<Integer> tabSize = new ComboBox<>();
         FX.name(tabSize, "tabSize");
         tabSize.getItems().setAll(1, 2, 3, 4, 8, 16);
-        tabSize.getSelectionModel().selectedItemProperty().addListener((s, p, v) -> {
+        tabSize.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             control.setTabSize(v);
         });
 
+        CheckBox useContentHeight = new CheckBox("use content height");
+        FX.name(useContentHeight, "useContentHeight");
+        useContentHeight.selectedProperty().bindBidirectional(control.useContentHeightProperty());
+
+        CheckBox useContentWidth = new CheckBox("use content width");
+        FX.name(useContentWidth, "useContentWidth");
+        useContentWidth.selectedProperty().bindBidirectional(control.useContentWidthProperty());
+
         CheckBox customPopup = new CheckBox("custom popup menu");
         FX.name(customPopup, "customPopup");
-        customPopup.selectedProperty().addListener((s, p, v) -> {
+        customPopup.selectedProperty().addListener((_, _, v) -> {
             setCustomPopup(v);
         });
 
@@ -165,7 +181,7 @@ public class CodeAreaDemoPane extends BorderPane {
             new Insets(100),
             new Insets(5, 10, 15, 20)
         );
-        contentPadding.getSelectionModel().selectedItemProperty().addListener((s, p, v) -> {
+        contentPadding.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             control.setContentPadding(v);
         });
 
@@ -176,13 +192,24 @@ public class CodeAreaDemoPane extends BorderPane {
             5.0,
             31.415
         );
-        lineSpacing.getSelectionModel().selectedItemProperty().addListener((s, p, v) -> {
+        lineSpacing.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             setLineSpacing(v);
         });
 
         CheckBox lineNumbers = new CheckBox("line numbers");
         FX.name(lineNumbers, "lineNumbers");
         lineNumbers.selectedProperty().bindBidirectional(control.lineNumbersEnabledProperty());
+
+        ComboBox<NamedValue<CodeTextModel>> model = new ComboBox<>();
+        model.getItems().setAll(
+            new NamedValue<>("<null>", null),
+            new NamedValue<>("CodeTextModel", new CodeTextModel()),
+            new NamedValue<>("Code Folding (1)", mkFoldingModel(1)),
+            new NamedValue<>("Code Folding (100)", mkFoldingModel(100))
+        );
+        model.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
+            modelProperty.set(v.value());
+        });
 
         ComboBox<SyntaxDecorator> syntax = new ComboBox<>();
         FX.name(syntax, "syntax");
@@ -202,28 +229,33 @@ public class CodeAreaDemoPane extends BorderPane {
                 return null;
             }
         });
-        syntax.getSelectionModel().selectedItemProperty().addListener((s, p, v) -> {
+        syntax.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             control.setSyntaxDecorator(v);
         });
 
         op = new ROptionPane();
-        op.option(editable);
-        op.label("Font:");
-        op.option(fontOption);
-        op.option(wrapText);
-        op.option(displayCaret);
-        op.option(fatCaret);
-        op.option(highlightCurrentLine);
-        op.option(lineNumbers);
-        op.label("Tab Size:");
-        op.option(tabSize);
-        op.option(customPopup);
         op.label("Content Padding:");
         op.option(contentPadding);
+        op.option(customPopup);
+        op.option(displayCaret);
+        op.option(editable);
+        op.option(fatCaret);
+        op.option(foldingEnabled);
+        op.label("Font:");
+        op.option(fontOption);
+        op.option(highlightCurrentLine);
+        op.option(lineNumbers);
         op.label("Line Spacing:");
         op.option(lineSpacing);
+        op.label("Model:");
+        op.option(model);
         op.label("Syntax Highlighter:");
         op.option(syntax);
+        op.label("Tab Size:");
+        op.option(tabSize);
+        op.option(useContentHeight);
+        op.option(useContentWidth);
+        op.option(wrapText);
 
         setCenter(vsplit);
         setRight(op);
@@ -340,6 +372,30 @@ public class CodeAreaDemoPane extends BorderPane {
         TextPos an = control.getAnchorPosition();
         StyleAttributeMap m = StyleAttributeMap.of(a, val);
         control.applyStyle(ca, an, m);
+    }
+
+    private static FoldingCodeTextModel mkFoldingModel(int count) {
+        String folds =
+            """
+            {
+                a: 1,
+                b: 2,
+                c: {
+                    d: "yo",
+                    dd: {
+                        x: 0
+                    }
+                },
+                e: {
+                    f: true,
+                    g: 6
+                }
+            }
+            """.repeat(count);
+
+        FoldingCodeTextModel m = new FoldingCodeTextModel();
+        m.replace(null, TextPos.ZERO, TextPos.ZERO, folds);
+        return m;
     }
 
     //

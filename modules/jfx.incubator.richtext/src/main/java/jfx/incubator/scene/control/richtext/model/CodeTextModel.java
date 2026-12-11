@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2023, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -25,6 +25,7 @@
 
 package jfx.incubator.scene.control.richtext.model;
 
+import java.util.List;
 import java.util.Set;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -120,5 +121,23 @@ public class CodeTextModel extends BasicTextModel {
             d.handleChange(this, start, end, charsTop, linesAdded, charsBottom);
         }
         super.fireChangeEvent(start, end, charsTop, linesAdded, charsBottom);
+    }
+
+    /**
+     * Returns the list of fold ranges starting within the specified range.
+     * Nested ranges are allowed, but must have distinct {@code start} indexes.
+     * A {@code null} return value indicates that the model does not support folding.
+     * The ranges should be considered transient - they stop being valid once a paragraph is added or removed.
+     * The order of ranges in the list is not important.
+     * This method may return null when folding ranges are not available or code folding is not supported.
+     *
+     * @param start the start paragraph index
+     * @param end the end paragraph index
+     * @return the list of ranges, or null
+     * @since 29
+     */
+    public List<FoldRange> getFoldRanges(int start, int end) {
+        // the base model does not support code folding
+        return null;
     }
 }

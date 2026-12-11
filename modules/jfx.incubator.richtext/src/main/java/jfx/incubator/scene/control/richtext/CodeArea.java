@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2023, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -35,8 +35,10 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.WritableValue;
 import javafx.css.CssMetaData;
 import javafx.css.FontCssMetaData;
+import javafx.css.StyleConverter;
 import javafx.css.StyleOrigin;
 import javafx.css.Styleable;
+import javafx.css.StyleableBooleanProperty;
 import javafx.css.StyleableDoubleProperty;
 import javafx.css.StyleableIntegerProperty;
 import javafx.css.StyleableObjectProperty;
@@ -46,6 +48,7 @@ import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.control.Labeled;
 import javafx.scene.text.Font;
+import com.sun.javafx.scene.NodeHelper;
 import com.sun.jfx.incubator.scene.control.richtext.Params;
 import com.sun.jfx.incubator.scene.control.richtext.StringBuilderStyledOutput;
 import com.sun.jfx.incubator.scene.control.richtext.util.RichUtils;
@@ -86,6 +89,7 @@ import jfx.incubator.scene.control.richtext.skin.RichTextAreaSkin;
  * @since 24
  */
 public class CodeArea extends RichTextArea {
+    private StyleableBooleanProperty foldingEnabled;
     private BooleanProperty lineNumbers;
     private StyleableIntegerProperty tabSize;
     private StyleableObjectProperty<Font> font;
@@ -147,6 +151,44 @@ public class CodeArea extends RichTextArea {
     }
 
     /**
+     * Determines whether the code folding UI is enabled.
+     * Disabling previously enabled folding results in removing the UI and clearing any collapsed ranges.
+     *
+     * @return the property that controls whether the code folding UI is enabled
+     * @defaultValue false
+     * @since 29
+     */
+    public final BooleanProperty foldingEnabledProperty() {
+        if (foldingEnabled == null) {
+            foldingEnabled = new StyleableBooleanProperty(Params.DEFAULT_FOLDING_ENABLED) {
+                @Override
+                public Object getBean() {
+                    return CodeArea.this;
+                }
+
+                @Override
+                public String getName() {
+                    return "foldingEnabled";
+                }
+
+                @Override
+                public CssMetaData<CodeArea, Boolean> getCssMetaData() {
+                    return StyleableProperties.FOLDING_ENABLED;
+                }
+            };
+        }
+        return foldingEnabled;
+    }
+
+    public final boolean isFoldingEnabled() {
+        return foldingEnabled == null ? Params.DEFAULT_FOLDING_ENABLED : foldingEnabled.get();
+    }
+
+    public final void setFoldingEnabled(boolean on) {
+        foldingEnabledProperty().set(on);
+    }
+
+    /**
      * Determines whether to show line numbers.
      * Toggling this property results in changes made to the {@link RichTextArea#leftDecoratorProperty() leftDecorator}
      * property, so the application code should not bind or modify that property.
@@ -155,7 +197,6 @@ public class CodeArea extends RichTextArea {
      * @defaultValue false
      */
     // TODO should there be a way to customize the line number component? createLineNumberDecorator() ?
-    // TODO should this be a styleable property?
     public final BooleanProperty lineNumbersEnabledProperty() {
         if (lineNumbers == null) {
             lineNumbers = new SimpleBooleanProperty() {
@@ -250,7 +291,6 @@ public class CodeArea extends RichTextArea {
 
                 @Override
                 public void applyStyle(StyleOrigin newOrigin, Font value) {
-                    // TODO perhaps this is not needed
                     // RT-20727 JDK-8127428
                     // if CSS is setting the font, then make sure invalidate doesn't call NodeHelper.reapplyCSS
                     try {
@@ -268,10 +308,20 @@ public class CodeArea extends RichTextArea {
                 @Override
                 public void set(Font value) {
                     Font old = get();
-                    if (value == null ? old == null : value.equals(old)) {
-                        return;
+                    if (value != null ? !value.equals(old) : old != null) {
+                        super.set(value);
+                        NodeHelper.recalculateRelativeSizeProperties(CodeArea.this, value);
                     }
-                    super.set(value);
+                }
+
+                @Override
+                protected void invalidated() {
+                    // JDK-8127428 - if font is changed by calling setFont, then
+                    // css might need to be reapplied since font size affects
+                    // calculated values for styles with relative values
+                    if (fontSetByCss == false) {
+                        NodeHelper.reapplyCSS(CodeArea.this);
+                    }
                 }
 
                 @Override
@@ -365,6 +415,20 @@ public class CodeArea extends RichTextArea {
             }
         };
 
+        private static final CssMetaData<CodeArea,Boolean> FOLDING_ENABLED =
+            new CssMetaData<>("-fx-folding-enabled", StyleConverter.getBooleanConverter(), Params.DEFAULT_FOLDING_ENABLED)
+        {
+            @Override
+            public boolean isSettable(CodeArea t) {
+                return t.foldingEnabled == null || !t.foldingEnabled.isBound();
+            }
+
+            @Override
+            public StyleableProperty<Boolean> getStyleableProperty(CodeArea t) {
+                return (StyleableProperty<Boolean>)t.foldingEnabledProperty();
+            }
+        };
+
         private static final FontCssMetaData<CodeArea> FONT =
             new FontCssMetaData<>("-fx-font", defaultFont())
         {
@@ -395,6 +459,7 @@ public class CodeArea extends RichTextArea {
 
         private static final List<CssMetaData<? extends Styleable, ?>> STYLEABLES = RichUtils.combine(
             RichTextArea.getClassCssMetaData(),
+            FOLDING_ENABLED,
             FONT,
             LINE_SPACING,
             TAB_SIZE

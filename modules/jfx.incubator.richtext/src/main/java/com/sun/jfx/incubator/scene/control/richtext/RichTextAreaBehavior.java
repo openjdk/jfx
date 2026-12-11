@@ -580,7 +580,7 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
         int ix = caret.index();
         TextPos end = control.getParagraphEnd(ix);
         if (caret.isSameInsertionIndex(end)) {
-            ix++;
+            ix = vflow.adjacentVisibleParagraphIndex(ix, true);
             if (ix >= control.getParagraphCount()) {
                 return null;
             }
@@ -593,9 +593,9 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
         int ix = caret.index();
         TextPos p = TextPos.ofLeading(ix, 0);
         if (caret.isSameInsertionIndex(p)) {
-            --ix;
+            ix = vflow.adjacentVisibleParagraphIndex(ix, false);
             if (ix < 0) {
-                return null;
+                return TextPos.ZERO;
             }
             p = TextPos.ofLeading(ix, 0);
         }
@@ -752,11 +752,16 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
 
         RichTextArea control = getControl();
         TextCell cell = vflow.getCell(start.index());
+        if (cell == null) {
+            // how could this happen?
+            return null;
+        }
         int cix = start.offset();
         if (moveRight) {
+            // TODO should it be a glyph index instead??  use the break iterator?
             cix++;
             if (cix > cell.getTextLength()) {
-                int ix = cell.getIndex() + 1;
+                int ix = vflow.adjacentVisibleParagraphIndex(cell.getIndex(), true);
                 TextPos p;
                 if (ix < control.getParagraphCount()) {
                     // next line
@@ -769,12 +774,12 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
             }
         } else {
             if (start.offset() == 0) {
-                int ix = cell.getIndex() - 1;
-                if (ix >= 0) {
-                    // end of prev line
-                    return control.getParagraphEnd(ix);
+                int ix = vflow.adjacentVisibleParagraphIndex(cell.getIndex(), false);
+                if (ix < 0) {
+                    return TextPos.ZERO;
                 }
-                return null;
+                // end of prev line
+                return control.getParagraphEnd(ix);
             }
         }
 
@@ -1374,7 +1379,10 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
 
             String text = getPlainText(index);
             if (text.length() == 0) {
-                index--;
+                index = vflow.adjacentVisibleParagraphIndex(index, false);
+                if (index < 0) {
+                    return TextPos.ZERO;
+                }
                 offset = Integer.MAX_VALUE;
                 continue;
             }
@@ -1392,7 +1400,10 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
             }
 
             if (off < 0) {
-                index--;
+                index = vflow.adjacentVisibleParagraphIndex(index, false);
+                if (index < 0) {
+                    return TextPos.ZERO;
+                }
                 offset = Integer.MAX_VALUE;
                 continue;
             }
@@ -1419,7 +1430,7 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
             String text = getPlainText(index);
             if (text.length() == 0) {
                 if (skipEmpty) {
-                    index++;
+                    index = vflow.adjacentVisibleParagraphIndex(index, true);
                 }
                 return TextPos.ofLeading(index, 0);
             }
@@ -1431,7 +1442,8 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
 
             int len = text.length();
             if (offset == len) {
-                return TextPos.ofLeading(++index, 0);
+                index = vflow.adjacentVisibleParagraphIndex(index, true);
+                return TextPos.ofLeading(index, 0);
             }
 
             int next = br.following(Utils.clamp(0, offset, len));
@@ -1447,7 +1459,7 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
                 }
             }
 
-            index++;
+            index = vflow.adjacentVisibleParagraphIndex(index, true);
             offset = 0;
             skipEmpty = false;
         }
@@ -1472,7 +1484,7 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
             String text = getPlainText(index);
             if (text.length() == 0) {
                 if (skipEmpty) {
-                    index++;
+                    index = vflow.adjacentVisibleParagraphIndex(index, true);
                 }
                 return TextPos.ofLeading(index, 0);
             }
@@ -1505,7 +1517,7 @@ public class RichTextAreaBehavior extends BehaviorBase<RichTextArea> {
                 }
             }
 
-            index++;
+            index = vflow.adjacentVisibleParagraphIndex(index, true);
             offset = 0;
             skipEmpty = false;
         }

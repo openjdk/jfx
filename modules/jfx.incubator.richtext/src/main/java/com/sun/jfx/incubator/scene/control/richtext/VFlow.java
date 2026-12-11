@@ -58,16 +58,20 @@ import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
 import javafx.scene.shape.Shape;
+import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import javafx.util.Duration;
 import javafx.util.Subscription;
+import com.sun.javafx.scene.NodeHelper;
 import com.sun.jfx.incubator.scene.control.richtext.util.RichUtils;
 import jfx.incubator.scene.control.richtext.RichTextArea;
+import jfx.incubator.scene.control.richtext.SelectionSegment;
 import jfx.incubator.scene.control.richtext.SideDecorator;
 import jfx.incubator.scene.control.richtext.StyleResolver;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.ContentChange;
+import jfx.incubator.scene.control.richtext.model.FoldRange;
 import jfx.incubator.scene.control.richtext.model.ParagraphDirection;
 import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import jfx.incubator.scene.control.richtext.model.RichTextModel;
@@ -82,23 +86,27 @@ import jfx.incubator.scene.control.richtext.skin.RichTextAreaSkin;
  * Skin structure:
  * <pre>
  *  RichTextArea (Region) .rich-text-area
- *    └─ VFlow (Pane) .vflow
- *        ├─ left gutter (ClippedPane) .left-side
- *        ├─ right gutter (ClippedPane) .right-side
- *        ├─ vertical ScrollBar
- *        ├─ horizontal ScrollBar
- *        └─ view port (ClippedPane) .vport
+ *   └─ VFlow (Pane) .vflow
+ *        ├─ left gutter (ClippedPane) .left-side
+ *        ├─ fold gutter (ClippedPane) .fold-gutter
+ *        │    └─ toggle wrapper (StackPane) .fold-toggle-outer
+ *        │         └─ fold toggle (Pane) .fold-toggle
+ *        ├─ right gutter (ClippedPane) .right-side
+ *        ├─ vertical ScrollBar
+ *        ├─ horizontal ScrollBar
+ *        └─ view port (ClippedPane) .vport
  *            └─ content (StackPane) .content
- *                ├─ dropTarget (Path) .drop-target
- *                ├─ caret (Path) .caret
+ *                ├─ dropTarget (Path) .drop-target
+ *                ├─ caret (Path) .caret
  *                ├─ cells[]
- *                ├─ selection highlight (Path) .selection-highlight
+ *                │   └─ fold decoration (Text) .fold-decoration
+ *                ├─ selection highlight (Path) .selection-highlight
  *                └─ caret line highlight (Path) .caret-line
  * </pre>
  */
 public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listener {
     private final RichTextAreaSkin skin;
-    private final RichTextArea control;
+    final RichTextArea control;
     private final ScrollBar vscroll;
     private final ScrollBar hscroll;
     private final ClippedPane leftGutter;
@@ -109,6 +117,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     private final Path caretLineHighlight;
     private final Path selectionHighlight;
     private Path dropTarget;
+    private FoldController foldController;
     private final SimpleBooleanProperty caretVisible = new SimpleBooleanProperty(true);
     private final SimpleBooleanProperty suppressBlink = new SimpleBooleanProperty(false);
     private final SimpleDoubleProperty offsetX = new SimpleDoubleProperty(0.0);
@@ -126,6 +135,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     private double contentPaddingLeft;
     private double contentPaddingRight;
     private double leftSide;
+    private double foldWidth;
     private double rightSide;
     private boolean inReflow;
     private double unwrappedContentWidth;
@@ -160,7 +170,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         hscroll.setUnitIncrement(Params.SCROLL_BARS_UNIT_INCREMENT);
         hscroll.setBlockIncrement(Params.SCROLL_BARS_BLOCK_INCREMENT);
 
-        cellCache = new FastCache(Params.CELL_CACHE_SIZE);
+        cellCache = new FastCache<>(Params.CELL_CACHE_SIZE);
 
         getStyleClass().add("vflow");
         setPadding(new Insets(Params.LAYOUT_FOCUS_BORDER));
@@ -240,6 +250,10 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     public void dispose() {
         subscriptions.unsubscribe();
         caretPath.visibleProperty().unbind();
+        if (foldController != null) {
+            foldController.dispose();
+            foldController = null;
+        }
     }
 
     public RichTextArea getRichTextArea() {
@@ -259,10 +273,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     public void handleModelChange() {
         setOrigin(new Origin(0, -contentPaddingTop));
         handleWrapText();
-//        setUnwrappedContentWidth(0.0);
-//        setOffsetX(0.0);
-//        requestControlLayout(true);
-//        control.select(TextPos.ZERO);
+        setFoldingEnabled(false);
     }
 
     public void handleWrapText() {
@@ -429,6 +440,14 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
     public void handleSelectionChange() {
         setSuppressBlink(true);
+        if (foldController != null) {
+            TextPos caret = control.getCaretPosition();
+            if (caret != null) {
+                if (foldController.expand(caret.index())) {
+                    invalidateLayout();
+                }
+            }
+        }
         updateCaretAndSelection();
         scrollCaretToVisible();
         setSuppressBlink(false);
@@ -499,20 +518,16 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             end = p;
         }
 
-        int topCellIndex = topCellIndex();
-        if (end.index() < topCellIndex) {
-            // selection is above visible area
-            return;
-        } else if (start.index() >= (topCellIndex + arrangement().getVisibleCellCount())) {
-            // selection is below visible area
+        if (!arrangement().intersectsViewport(start, end)) {
             return;
         }
 
         // get selection shapes for top and bottom segments,
         // translated to this VFlow coordinates.
+        boolean sameParagraph = (start.index() == end.index());
         PathElement[] top;
         PathElement[] bottom;
-        if (start.index() == end.index()) {
+        if (sameParagraph) {
             top = getRangeShape(start.index(), start.offset(), end.offset());
             bottom = null;
         } else {
@@ -523,6 +538,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
             bottom = getRangeShape(end.index(), 0, end.offset());
             if (bottom == null) {
+                // outside of the viewport
                 bottom = getRangeBottom();
             }
         }
@@ -535,11 +551,11 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         } else {
             right = Math.max(getWidth(), contentWidth());
         }
+
         boolean topLTR = true;
         boolean bottomLTR = true;
-
         double lineSpacing = 0.0; // FIX JDK-8317120
-        new SelectionHelper(b, left, right).generate(top, bottom, topLTR, bottomLTR, contentPaddingLeft, lineSpacing);
+        new SelectionHelper(b, left, right).generate(top, bottom, topLTR, bottomLTR, contentPaddingLeft, lineSpacing, sameParagraph);
     }
 
     protected void createCurrentLineHighlight(FxPathBuilder b, TextPos caret) {
@@ -802,11 +818,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         return arrangement().getCell(modelIndex);
     }
 
-    private TextCell createTextCell(int index, RichParagraph par, double defaultInterval) {
-        if (par == null) {
-            return null;
-        }
-
+    private TextCell createTextCell(int index, RichParagraph par, double defaultInterval, FoldRange fold) {
         StyleAttributeMap pa = par.getParagraphAttributes();
         if (pa == null) {
             pa = StyleAttributeMap.EMPTY;
@@ -817,10 +829,10 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         if (gen != null) {
             // it's a paragraph node
             Region content = gen.get();
-            cell = new TextCell(index, content, true);
+            cell = new TextCell(index, content, true, fold);
         } else {
             // it's a regular text cell
-            cell = new TextCell(index);
+            cell = new TextCell(index, fold);
 
             // first line indent operates on TextCell and not its content
             cell.setParagraphAttributes(pa, defaultInterval);
@@ -859,6 +871,12 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
             // multi-segment decorations
             cell.applyDecorations();
+
+            // folding decoration
+            if (fold != null) {
+                Font f = RichUtils.codeAreaFont(this);
+                cell.addFoldingDecoration(f);
+            }
         }
 
         if (!pa.isEmpty()) {
@@ -1163,7 +1181,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         Integer off = cell.lineEdge(start, caretIndex, caretOffset);
         if (off == null) {
             return null;
-        } else if(start || off == 0) {
+        } else if (start || off == 0) {
             return TextPos.ofLeading(caretIndex, off);
         } else {
             return new TextPos(caretIndex, off, off - 1, false);
@@ -1193,7 +1211,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             if (cell.isOutsideTextRangeY(y - cell.getY())) {
                 // jump to the adjacent cell
                 if (down) {
-                    ix++;
+                    ix = adjacentVisibleParagraphIndex(ix, true);
                     if (ix >= getParagraphCount()) {
                         return control.getDocumentEnd();
                     }
@@ -1201,7 +1219,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                     cell = getCell(ix);
                     y = cell.getY() + cell.getFirstLineMidY();
                 } else {
-                    ix--;
+                    ix = adjacentVisibleParagraphIndex(ix, false);
                     if (ix < 0) {
                         return TextPos.ZERO;
                     }
@@ -1260,6 +1278,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             double w =
                 arrangement().getUnwrappedWidth() +
                 snapSizeX(leftSide) +
+                snapSizeX(foldWidth) +
                 snapSizeX(rightSide) +
                 contentPaddingLeft +
                 contentPaddingRight +
@@ -1287,7 +1306,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         if (control.isUseContentHeight()) {
             double h = snapSizeY(Math.max(Params.LAYOUT_MIN_HEIGHT, arrangement().bottomHeight())) + snappedTopInset() + snappedBottomInset();
             if (hscroll.isVisible()) {
-                h += hscroll.prefHeight(width);
+                h = snapSizeY(h + hscroll.prefHeight(width));
             }
             return h;
         }
@@ -1297,9 +1316,9 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     @Override
     protected double computePrefWidth(double height) {
         if (control.isUseContentWidth()) {
-            double w = contentWidth() + leftSide + rightSide + snappedLeftInset() + snappedRightInset();
+            double w = snapSizeX(contentWidth() + leftSide + rightSide + foldWidth + snappedLeftInset() + snappedRightInset());
             if (vscroll.isVisible()) {
-                w += vscroll.prefWidth(height);
+                w = snapSizeX(w + vscroll.prefWidth(height));
             }
             return w;
         }
@@ -1334,7 +1353,8 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         TextCell cell = cellCache.get(modelIndex);
         if (cell == null) {
             RichParagraph rp = control.getModel().getParagraph(modelIndex);
-            cell = createTextCell(modelIndex, rp, defaultInterval);
+            FoldRange fold = (foldController == null) ? null : foldController.getCollapsedRange(modelIndex);
+            cell = createTextCell(modelIndex, rp, defaultInterval, fold);
             cellCache.add(cell.getIndex(), cell);
         }
 
@@ -1368,7 +1388,8 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             arrangement.removeNodesFrom(content);
             arrangement = null;
         }
-        arrangement = new CellArrangement(this, contentPaddingTop, contentPaddingBottom);
+
+        arrangement = new CellArrangement(this, contentPaddingTop, contentPaddingBottom, foldController != null);
 
         double width = getWidth();
         if (width == 0.0) {
@@ -1385,6 +1406,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         SideDecorator rightDecorator = control.getRightDecorator();
         leftSide = computeSideWidth(leftDecorator);
         rightSide = computeSideWidth(rightDecorator);
+        foldWidth = foldController == null ? 0.0 : snapSizeX(foldController.getWidth());
 
         int paragraphCount = getParagraphCount();
         boolean useContentHeight = control.isUseContentHeight();
@@ -1396,7 +1418,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
         double maxWidth; // max width to apply before the layout (or replace with cell's preferred width?)
         if (wrap) {
-            availableWidth = width - leftSide - rightSide - contentPaddingLeft - contentPaddingRight - vsbWidth - padLeft - padRight;
+            availableWidth = width - leftSide - rightSide - contentPaddingLeft - contentPaddingRight - vsbWidth - padLeft - padRight - foldWidth;
             maxWidth = availableWidth;
         } else {
             availableWidth = -1.0;
@@ -1415,9 +1437,13 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         double defaultInterval = getDefaultInterval();
 
         // populating visible part of the sliding window + bottom margin
-        int i = topCellIndex();
-        for ( ; i < paragraphCount; i++) {
-            TextCell cell = prepareCell(i, maxWidth, defaultInterval);
+        int index = topCellIndex();
+        for ( ; index < paragraphCount; index++) {
+            TextCell cell = prepareCell(index, maxWidth, defaultInterval);
+            FoldRange fold = cell.getFoldRange();
+            if(fold != null) {
+                index = fold.end();
+            }
 
             double h = cell.prefHeight(availableWidth) + getLineSpacing(cell.getContent());
             h = snapSizeY(h);
@@ -1474,7 +1500,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             arrangement.setVisibleCellCount(count);
         }
 
-        if (i == paragraphCount) {
+        if (index == paragraphCount) {
             y += contentPaddingBottom;
         }
 
@@ -1484,7 +1510,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                 leftCache = updateSideCache(leftDecorator, null);
             }
 
-            for (i = 0; i < arrangement.getVisibleCellCount(); i++) {
+            for (int i = 0; i < arrangement.getVisibleCellCount(); i++) {
                 TextCell cell = arrangement.getCellAt(i);
                 int ix = cell.getIndex();
                 Node n = leftCache.get(ix);
@@ -1506,7 +1532,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                 rightCache = updateSideCache(rightDecorator, null);
             }
 
-            for (i = 0; i < arrangement.getVisibleCellCount(); i++) {
+            for (int i = 0; i < arrangement.getVisibleCellCount(); i++) {
                 TextCell cell = arrangement.getCellAt(i);
                 int ix = cell.getIndex();
                 Node n = rightCache.get(ix);
@@ -1532,8 +1558,17 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         y = ytop;
 
         // populate top margin, going backwards from topCellIndex
-        for (i = topCellIndex() - 1; i >= 0; i--) {
-            TextCell cell = prepareCell(i, maxWidth, defaultInterval);
+        index = topCellIndex();
+        for (;;) {
+            index = adjacentVisibleParagraphIndex(index, false);
+            if (index < 0) {
+                break;
+            }
+            TextCell cell = prepareCell(index, maxWidth, defaultInterval);
+            FoldRange fold = cell.getFoldRange();
+            if(fold != null) {
+                index = fold.start();
+            }
 
             double h = cell.prefHeight(availableWidth) + getLineSpacing(cell.getContent());
             h = snapSizeY(h);
@@ -1555,10 +1590,10 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         arrangement.setTopHeight(-y);
 
         if (useContentWidth) {
-            width = unwrappedWidth + leftSide + rightSide + contentPaddingLeft + contentPaddingRight + padLeft + padRight;
+            width = unwrappedWidth + leftSide + foldWidth + rightSide + contentPaddingLeft + contentPaddingRight + padLeft + padRight;
         }
 
-        viewPortWidth = width - leftSide - rightSide - vsbWidth - padLeft - padRight;
+        viewPortWidth = width - leftSide - foldWidth - rightSide - vsbWidth - padLeft - padRight;
         if (viewPortWidth < Params.MIN_VIEWPORT_WIDTH) {
             viewPortWidth = Params.MIN_VIEWPORT_WIDTH;
         }
@@ -1624,6 +1659,11 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             RichUtils.layoutInArea(leftGutter, padLeft, padTop, leftSide, vportH);
         }
 
+        if (foldController != null) {
+            foldController.updateToggles(arrangement);
+            RichUtils.layoutInArea(foldController.getGutter(), padLeft + leftSide, padTop, foldWidth, vportH);
+        }
+
         if (rightDecorator == null) {
             rightGutter.setVisible(false);
         } else {
@@ -1631,7 +1671,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             RichUtils.layoutInArea(rightGutter, width - rightSide - padRight, padTop, rightSide, vportH);
         }
 
-        RichUtils.layoutInArea(vport, leftSide + padLeft, padTop, viewPortWidth, vportH);
+        RichUtils.layoutInArea(vport, leftSide + padLeft + foldWidth, padTop, viewPortWidth, vportH);
         // vport is a child of content
         RichUtils.layoutInArea(content, 0.0, 0.0, viewPortWidth, vportH);
 
@@ -1684,7 +1724,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         double x = wrap ? 0.0 : contentPaddingLeft;
 
         int sz = arrangement.getVisibleCellCount();
-        for (i = 0; i < sz; i++) {
+        for (int i = 0; i < sz; i++) {
             TextCell cell = arrangement.getCellAt(i);
             double ch = cell.getCellHeight();
             double cy = cell.getY();
@@ -1714,7 +1754,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             }
         }
 
-        RichTextAreaHelper.setDocumentArea(control, leftSide + padLeft, padTop, viewPortWidth, vportH);
+        RichTextAreaHelper.setDocumentArea(control, leftSide + padLeft + foldWidth, padTop, viewPortWidth, vportH);
     }
 
     public Bounds documentArea() {
@@ -1805,5 +1845,83 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
     public boolean isWrapText() {
         return control.isWrapText();
+    }
+
+    public void setFoldingEnabled(boolean on) {
+        if (on) {
+            if (foldController == null) {
+                foldController = new FoldController(this);
+                getChildren().add(foldController.getGutter());
+            }
+        } else {
+            if (foldController != null) {
+                getChildren().remove(foldController.getGutter());
+                foldController.dispose();
+                foldController = null;
+            }
+        }
+    }
+
+    // only for CodeArea
+    public void handleFontUpdate_CodeArea() {
+        if (foldController != null) {
+            NodeHelper.reapplyCSS(this);
+            if (foldController != null) {
+                NodeHelper.reapplyCSS(foldController.getGutter());
+            }
+        }
+    }
+
+    /// Clears the selection if it intersects the range, moving the caret immediately after the folding range.
+    /// CodeArea only.
+    public void checkSelection_CodeArea(FoldRange f, boolean folded) {
+        SelectionSegment sel = control.getSelection();
+        if (sel == null) {
+            return;
+        }
+        int min = sel.getMin().index();
+        int max = sel.getMax().index();
+        if (f.intersects(min, max)) {
+            // no need to expand
+            if (max == f.start()) {
+                return;
+            }
+
+            TextPos p;
+            int ix = f.end() + 1;
+            if (!folded && (ix > control.getDocumentEnd().index())) {
+                // avoid moving the caret inside the folded range, move to the end of the first collapsed paragraph
+                p = new TextPos(f.start(), Integer.MAX_VALUE, Integer.MAX_VALUE, false);
+            } else {
+                p = TextPos.ofLeading(ix, 0);
+            }
+            control.select(p);
+        }
+    }
+
+    /// Finds the next or the previous visible paragraph index.
+    /// Return value might exceed the document boundaries.
+    public int adjacentVisibleParagraphIndex(int index, boolean forward) {
+        index += (forward ? 1 : -1);
+        if (foldController != null) {
+            for (;;) {
+                if (index < 0) {
+                    break;
+                }
+                FoldRange f = foldController.getCollapsedRange(index);
+                if (f == null) {
+                    break;
+                }
+                if (index == f.start()) {
+                    break;
+                }
+                if (forward) {
+                    index = f.end() + 1;
+                } else {
+                    index = f.start();
+                }
+            }
+        }
+        return index;
     }
 }

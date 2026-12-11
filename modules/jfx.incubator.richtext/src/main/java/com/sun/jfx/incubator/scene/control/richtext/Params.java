@@ -55,6 +55,9 @@ public class Params {
     /** default value for {@code displayCaret} property */
     public static final boolean DEFAULT_DISPLAY_CARET = true;
 
+    /** default value for {@code CodeArea.foldingProperty} */
+    public static final boolean DEFAULT_FOLDING_ENABLED = false;
+
     /** default value for {@code highlightCurrentParagraph} property */
     public static final boolean DEFAULT_HIGHLIGHT_CURRENT_PARAGRAPH = false;
 
@@ -69,6 +72,9 @@ public class Params {
 
     /** default value for {@code wrapText} property */
     public static final boolean DEFAULT_WRAP_TEXT = false;
+
+    /** decoration displayed to indicate collapsed paragraphs */
+    public static final String FOLD_SYMBOL = "…";
 
     /** ensures the caret is always visible when reaching the edge of screen in unwrapped mode, in pixels. */
     public static final double HORIZONTAL_GUARD = 0; //10; FIX restore
