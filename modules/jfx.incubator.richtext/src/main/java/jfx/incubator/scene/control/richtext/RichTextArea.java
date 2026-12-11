@@ -311,7 +311,7 @@ public class RichTextArea extends Control {
     private ReadOnlyBooleanWrapper redoable;
     private ReadOnlyObjectWrapper<Bounds> documentArea;
     private ReadOnlyObjectWrapper<TextPos> dropTarget;
-    private SimpleObjectProperty prompt;
+    private SimpleObjectProperty<Object> prompt;
     // styleables
     private SimpleStyleableObjectProperty<Duration> caretBlinkPeriod;
     private SimpleStyleableObjectProperty<Insets> contentPadding;
@@ -2657,7 +2657,7 @@ public class RichTextArea extends Control {
                     if (v == null) {
                         return null;
                     } else if (v instanceof Node n) {
-                        return n.getAccessibleText();
+                        return n.queryAccessibleAttribute(AccessibleAttribute.TEXT);
                     } else {
                         return v.toString();
                     }
@@ -2712,26 +2712,27 @@ public class RichTextArea extends Control {
 
     /**
      * The prompt to display in the {@code RichTextArea}.  The prompt becomes visible when the model is
-     * either {@code null} or empty.
+     * either {@code null} or contains no text.
      * <p>
      * For maximum flexibility, this property accepts an {@code Object} which can be either
      * <ul>
      *   <li>a {@code String}
      *   <li>a {@code Node}
-     *   <li>a {code Supplier&lt;Object&gt;}
+     *   <li>a {@code Supplier<? extends Node>}
      * </ul>
      * A {@code null} value set or supplied removes the prompt.
      * <p>
      * If the property is set to a {@code Node} value, or a {@code Supplier} that supplies a {@code Node},
-     * that node will be used.  For any other type, its {@code toString()} value will be used.
+     * that node will be used.  A {@code String} value will be used directly, all other types will be
+     * ignored and treated as equivalent to a {@code null} prompt.
      *
      * @defaultValue {@code null}
      * @return the property
      * @since 28
      */
-    public final ObjectProperty promptProperty() {
+    public final ObjectProperty<Object> promptProperty() {
         if (prompt == null) {
-            prompt = new SimpleObjectProperty(this, "prompt") {
+            prompt = new SimpleObjectProperty<>(this, "prompt") {
                 @Override
                 public void invalidated() {
                     RichTextAreaSkinHelper.handlePromptChange(RichTextArea.this);
@@ -2750,19 +2751,14 @@ public class RichTextArea extends Control {
     }
 
     /**
-     * Sets the value of the property {@link #prompt}.
-     * For maximum flexibility, the supplied values can be either
-     * <ul>
-     *   <li>a {@code String}
-     *   <li>a {@code Node}
-     *   <li>{@code null}
-     * </ul>
+     * Sets the value of the property {@link #prompt}.  The provided {@code Supplier} might be
+     * invoked zero or more times.  Any previously supplied {@code Node} will get discarded.
      * Supplied {@code null} value removes the prompt.
      *
-     * @param sup the prompt value supplier
+     * @param sup the prompt Node supplier
      * @since 28
      */
-    public final void setPrompt(Supplier<Object> sup) {
+    public final void setPrompt(Supplier<? extends Node> sup) {
         promptProperty().set(sup);
     }
 }

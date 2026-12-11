@@ -1723,15 +1723,8 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         } else if (promptNode == null) {
             // check prompt if null, and whether it needs to be created
             Object v = control.getPrompt();
-            if (v instanceof Supplier<?> sup) {
-                v = sup.get();
-            }
-            if (v == null) {
-                // sentient value means no prompt
-                promptNode = this;
-            } else {
-                promptNode = (v instanceof Node n) ? n : createPromptNode(v.toString());
-                promptNode.setManaged(false);
+            promptNode = createPromptNode(v);
+            if (promptNode != this) {
                 content.getChildren().add(0, promptNode);
                 promptNode.applyCss();
             }
@@ -1752,10 +1745,32 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         RichTextAreaHelper.setDocumentArea(control, leftSide + padLeft, padTop, viewPortWidth, vportH);
     }
 
-    private Node createPromptNode(String text) {
-        Label p = new Label(text);
-        p.getStyleClass().add("prompt");
-        return p;
+    private Node createPromptNode(Object v) {
+        Node n;
+        if (v instanceof String text) {
+            n = new Label(text);
+        } else if (v instanceof Node sn) {
+            n = sn;
+        } else if (v instanceof Supplier<?> sup) {
+            v = sup.get();
+            if (v instanceof Node sn) {
+                n = sn;
+            } else {
+                // only Supplier<Node> is recognized
+                n = null;
+            }
+        } else {
+            n = null;
+        }
+
+        if (n == null) {
+            // sentient value 'this' means no prompt
+            return this;
+        }
+
+        n.getStyleClass().add("prompt");
+        n.setManaged(false);
+        return n;
     }
 
     public Bounds documentArea() {
@@ -1856,8 +1871,8 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         requestLayout();
     }
 
-    /// Returns the prompt node (for testing).
+    /// Returns the prompt node (for testing only).
     public Node promptNode() {
-        return promptNode;
+        return (promptNode == this) ? null : promptNode;
     }
 }
