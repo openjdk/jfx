@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2025, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -59,7 +59,21 @@ public abstract non-sealed class PrismLayoutInfo extends LayoutInfo {
         double dx = dx();
         double dy = dy();
         double sp = includeLineSpacing ? lineSpacing() : 0.0;
-        return TextUtils.toRectangle2D(b, dx, dy, sp);
+        TextLine[] lines = layout.getLines();
+        int sz = lines.length;
+        if (sz == 0) {
+            return TextUtils.toRectangle2D(b, dx, dy, sp);
+        } else {
+            double xmin = Double.POSITIVE_INFINITY;
+            double xmax = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < sz; i++) {
+                TextLine line = lines[i];
+                BaseBounds lineb = line.getBounds();
+                xmin = Math.min(xmin, lineb.getMinX());
+                xmax = Math.max(xmax, lineb.getMaxX());
+            }
+            return new Rectangle2D(xmin + dx, dy, xmax - xmin, b.getHeight() + sp);
+        }
     }
 
     @Override
