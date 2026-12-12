@@ -260,4 +260,38 @@ public class TextFlowTest {
         checkNear(f.underlineShape(0, 10), -1, 9.6, 122, 3);
         checkNear(f.getUnderlineShape(0, 10), 99, 109.6, 122, 3);
     }
+
+    @Test
+    public void emptyTextInMiddleHasEmptyBounds() {
+        // JDK-8312483: the empty Text took the "G" of the following Text
+        Text control = text("GRAY");
+        TextFlow controlFlow = new TextFlow(text("gray"), control, text("black"));
+        controlFlow.layout();
+
+        Text empty = text("");
+        Text gray = text("GRAY");
+        TextFlow f = new TextFlow(text("gray"), empty, gray, text("black"));
+        f.layout();
+
+        assertTrue(empty.getLayoutBounds().isEmpty(),
+                   "empty Text bounds=" + empty.getLayoutBounds());
+        assertEquals(control.getLayoutBounds().getWidth(), gray.getLayoutBounds().getWidth(), EPSILON);
+        assertEquals(control.getLayoutX(), gray.getLayoutX(), EPSILON);
+    }
+
+    @Test
+    public void hitTestOnTextAfterEmptyText() {
+        // JDK-8312483: Text.hitTest() on the Text after an empty Text was off by one
+        Text gray = text("gray");
+        Text empty = text("");
+        Text gray2 = text("GRAY");
+        TextFlow f = new TextFlow(gray, empty, gray2, text("black"));
+        f.layout();
+        int offset = gray.getText().length() + empty.getText().length();
+        for (double x : new double[] { 1, 13 }) {
+            Point2D p = new Point2D(x, 5);
+            int flowIndex = f.getHitInfo(gray2.localToParent(p)).getCharIndex();
+            assertEquals(flowIndex - offset, gray2.hitTest(p).getCharIndex(), "x=" + x);
+        }
+    }
 }
