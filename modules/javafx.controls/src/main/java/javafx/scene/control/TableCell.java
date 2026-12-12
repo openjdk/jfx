@@ -482,17 +482,26 @@ public class TableCell<S,T> extends IndexedCell<T> {
     @Override void indexChanged(int oldIndex, int newIndex) {
         super.indexChanged(oldIndex, newIndex);
 
-        // Ideally we would just use the following two lines of code, rather
-        // than the updateItem() call beneath, but if we do this we end up with
-        // JDK-8126803 where all the columns are collapsed.
-        // itemDirty = true;
-        // requestLayout();
-        updateItem(oldIndex);
-        updateSelection();
-        updateFocus();
+        if (isEditing() && newIndex == oldIndex) {
+            // no-op
+            // Fix for JDK-8123482 - if we (needlessly) update the index whilst the
+            // cell is being edited it will no longer be in an editing state.
+            // This means that in certain (common) circumstances that it will
+            // appear that a cell is uneditable as, despite being clicked, it
+            // will not change to the editing state as a layout of VirtualFlow
+            // is immediately invoked, which forces all cells to be updated.
+        } else {
+            // The edit must be canceled before the cell is updated with the new item.
+            if (isEditing()) {
+                updateEditing();
+            }
+            updateItem(oldIndex);
+            updateSelection();
+            updateFocus();
 
-        // Fix for JDK-8150525
-        updateEditing();
+            // Fix for JDK-8150525
+            updateEditing();
+        }
     }
 
     private boolean isLastVisibleColumn = false;
@@ -570,22 +579,24 @@ public class TableCell<S,T> extends IndexedCell<T> {
     }
 
     private void updateEditing() {
-        if (getIndex() == -1 || getTableView() == null) {
-            // JDK-8265206: must cancel edit if index changed to -1 by re-use
-            if (isEditing()) {
-                doCancelEdit();
-            }
-            return;
-        }
+        boolean editing = isEditing();
+        boolean match = matchesEditingCell();
 
-        TablePosition<S,?> editCell = getTableView().getEditingCell();
-        boolean match = match(editCell);
-
-        if (match && ! isEditing()) {
+        if (match && !editing) {
             startEdit();
-        } else if (! match && isEditing()) {
+        } else if (!match && editing) {
             doCancelEdit();
         }
+    }
+
+    private boolean matchesEditingCell() {
+        TableView<S> tv = getTableView();
+        if (tv == null || getIndex() == -1) {
+            return false;
+        }
+
+        TablePosition<S, ?> pos = tv.getEditingCell();
+        return pos != null && pos.getRow() == getIndex() && pos.getTableColumn() == getTableColumn();
     }
 
     /**
@@ -609,10 +620,6 @@ public class TableCell<S,T> extends IndexedCell<T> {
     }
 
     private boolean updateEditingIndex = true;
-
-    private boolean match(TablePosition<S,?> pos) {
-        return pos != null && pos.getRow() == getIndex() && pos.getTableColumn() == getTableColumn();
-    }
 
     private boolean isInCellSelectionMode() {
         TableView<S> tableView = getTableView();

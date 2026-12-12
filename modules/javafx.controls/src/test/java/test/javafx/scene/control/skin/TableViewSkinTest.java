@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017, 2023, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2017, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -26,6 +26,9 @@
 package test.javafx.scene.control.skin;
 
 import com.sun.javafx.tk.Toolkit;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -44,6 +47,9 @@ import org.junit.jupiter.api.Test;
 import test.com.sun.javafx.scene.control.infrastructure.StageLoader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class TableViewSkinTest {
 
@@ -229,6 +235,32 @@ class TableViewSkinTest {
 
         // 220, since we have 2 columns to the left with a size of 100 and a dragged this column by 20.
         assertEquals(width * 2 + dragAmount, columnDragHeader.getTranslateX());
+    }
+
+    @Test
+    void testModifyOldItemsDoesNotCancelEdit() {
+        TableView<String> tableView = new TableView<>(FXCollections.observableArrayList("A"));
+        tableView.setEditable(true);
+        TableColumn<String, String> column = new TableColumn<>();
+        column.setCellValueFactory(features -> new ReadOnlyStringWrapper(features.getValue()));
+        tableView.getColumns().add(column);
+
+        stageLoader = new StageLoader(tableView);
+
+        ObservableList<String> oldItems = FXCollections.observableArrayList("B");
+        column.setOnEditCancel(_ -> tableView.setItems(oldItems));
+
+        tableView.edit(0, column);
+        tableView.setItems(FXCollections.observableArrayList("C"));
+        assertSame(oldItems, tableView.getItems());
+        assertNull(tableView.getEditingCell());
+
+        tableView.setItems(FXCollections.observableArrayList("D"));
+        tableView.edit(0, column);
+        assertNotNull(tableView.getEditingCell());
+
+        oldItems.add("E");
+        assertNotNull(tableView.getEditingCell());
     }
 
     private static class CustomTableViewSkin<S> extends TableViewSkin<S> {

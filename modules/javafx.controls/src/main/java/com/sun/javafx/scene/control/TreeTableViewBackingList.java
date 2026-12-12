@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016, 2022, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2016, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -24,8 +24,6 @@
  */
 package com.sun.javafx.scene.control;
 
-import com.sun.javafx.collections.NonIterableChange;
-import javafx.collections.FXCollections;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableView;
 
@@ -40,14 +38,6 @@ public class TreeTableViewBackingList<T> extends ReadOnlyUnbackedObservableList<
 
     public TreeTableViewBackingList(TreeTableView<T> treeTable) {
         this.treeTable = treeTable;
-    }
-
-    public void resetSize() {
-        int oldSize = size;
-        size = -1;
-
-        // TODO we can certainly make this better....but it may not really matter
-        callObservers(new NonIterableChange.GenericAddRemoveChange<>(0, oldSize, FXCollections.<TreeItem<T>>emptyObservableList(), this));
     }
 
     @Override public TreeItem<T> get(int i) {
