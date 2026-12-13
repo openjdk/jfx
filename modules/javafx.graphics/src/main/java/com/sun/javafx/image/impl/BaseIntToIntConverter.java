@@ -180,26 +180,10 @@ public abstract class BaseIntToIntConverter
                        IntBuffer dstbuf, int dstoff, int dstscanints,
                        int w, int h)
         {
-            int srclimit = srcbuf.limit();
-            int origsrcpos = srcbuf.position();
-            int origdstpos = dstbuf.position();
-            try {
-                while (--h >= 0) {
-                    int newlimit = srcoff + w;
-                    if (newlimit > srclimit) {
-                        throw new IndexOutOfBoundsException("" + srclimit);
-                    }
-                    srcbuf.limit(newlimit);
-                    srcbuf.position(srcoff);
-                    dstbuf.position(dstoff);
-                    dstbuf.put(srcbuf);
-                    srcoff += srcscanints;
-                    dstoff += dstscanints;
-                }
-            } finally {
-                srcbuf.limit(srclimit);
-                srcbuf.position(origsrcpos);
-                dstbuf.position(origdstpos);
+            while (--h >= 0) {
+                dstbuf.put(dstoff, srcbuf, srcoff, w);
+                srcoff += srcscanints;
+                dstoff += dstscanints;
             }
         }
     }

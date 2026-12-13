@@ -60,6 +60,7 @@ import javafx.scene.image.WritablePixelFormat;
 import javafx.scene.paint.Color;
 
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1032,5 +1033,24 @@ public class ConverterTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void testI2IConverterPreservesBufferState() {
+        IntBuffer src = IntBuffer.allocate(4);
+        IntBuffer dst = IntBuffer.allocate(4);
+
+        src.position(1);
+        src.mark();
+        dst.position(1);
+        dst.mark();
+
+        PixelUtils.getI2IConverter(IntArgbPre.getter, IntArgbPre.setter)
+                .convert(src, 0, 4, dst, 0, 4, 4, 1);
+
+        assertEquals(1, src.position());
+        assertDoesNotThrow(src::reset);
+        assertEquals(1, dst.position());
+        assertDoesNotThrow(dst::reset);
     }
 }
