@@ -25,19 +25,39 @@
 
 package test.com.sun.javafx.tk.quantum;
 
+import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
+import com.sun.glass.ui.Application;
+import com.sun.glass.ui.Pixels;
 import com.sun.javafx.tk.quantum.PixelUtils;
 import com.sun.prism.Image;
 import com.sun.prism.PixelFormat;
 
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class PixelUtilsTest {
+    private static Field eventThreadField;
+    private static Thread previousEventThread;
+
+    @BeforeAll
+    public static void setEventThread() throws Exception {
+        eventThreadField = Application.class.getDeclaredField("eventThread");
+        eventThreadField.setAccessible(true);
+        previousEventThread = (Thread) eventThreadField.get(null);
+        eventThreadField.set(null, Thread.currentThread());
+    }
+
+    @AfterAll
+    public static void restoreEventThread() throws Exception {
+        eventThreadField.set(null, previousEventThread);
+    }
 
     @Test
     public void shouldScaleIntArgbPreImage() {
@@ -95,5 +115,79 @@ public class PixelUtilsTest {
         Image image = Image.fromByteAlphaData(ByteBuffer.allocate(1), 1, 1);
 
         assertThrows(IllegalArgumentException.class, () -> PixelUtils.createScaledImage(image, 2, 2));
+    }
+
+    @Test
+    public void shouldConvertBytePixelsToImage() {
+        ByteBuffer pixels = ByteBuffer.allocate(4 * 4);
+
+        for (int i = 0; i < 4; i++) {
+            pixels.put((byte) 0x00);
+            pixels.put((byte) 0x3f);
+            pixels.put((byte) 0x7f);
+            pixels.put((byte) 0xff);
+        }
+
+        pixels.rewind();
+
+        Image image = PixelUtils.pixelsToImage(new TestPixels(2, 2, pixels));
+
+        assertEquals(2, image.getWidth());
+        assertEquals(2, image.getHeight());
+        assertEquals(PixelFormat.BYTE_BGRA_PRE, image.getPixelFormat());
+
+        ByteBuffer imagePixels = (ByteBuffer) image.getPixelBuffer();
+
+        for (int i = 0; i < 4; i++) {
+            assertEquals(0x00, imagePixels.get(i * 4) & 0xff);
+            assertEquals(0x3f, imagePixels.get(i * 4 + 1) & 0xff);
+            assertEquals(0x7f, imagePixels.get(i * 4 + 2) & 0xff);
+            assertEquals(0xff, imagePixels.get(i * 4 + 3) & 0xff);
+        }
+    }
+
+    @Test
+    public void shouldConvertIntPixelsToImage() {
+        IntBuffer pixels = IntBuffer.allocate(4);
+
+        pixels.put(0xff7f3f00);
+        pixels.put(0xff7f3f00);
+        pixels.put(0xff7f3f00);
+        pixels.put(0xff7f3f00);
+        pixels.rewind();
+
+        Image image = PixelUtils.pixelsToImage(new TestPixels(2, 2, pixels));
+
+        assertEquals(2, image.getWidth());
+        assertEquals(2, image.getHeight());
+        assertEquals(PixelFormat.INT_ARGB_PRE, image.getPixelFormat());
+
+        IntBuffer imagePixels = (IntBuffer) image.getPixelBuffer();
+
+        for (int i = 0; i < 4; i++) {
+            assertEquals(0xff7f3f00, imagePixels.get(i));
+        }
+    }
+
+    private static class TestPixels extends Pixels {
+        TestPixels(int width, int height, ByteBuffer pixels) {
+            super(width, height, pixels);
+        }
+
+        TestPixels(int width, int height, IntBuffer pixels) {
+            super(width, height, pixels);
+        }
+
+        @Override
+        protected void _fillDirectByteBuffer(ByteBuffer bb) {
+        }
+
+        @Override
+        protected void _attachInt(long ptr, int w, int h, IntBuffer ints, int[] array, int offset) {
+        }
+
+        @Override
+        protected void _attachByte(long ptr, int w, int h, ByteBuffer bytes, byte[] array, int offset) {
+        }
     }
 }

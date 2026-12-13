@@ -180,20 +180,23 @@ public class PixelUtils {
 
     public static Image pixelsToImage(Pixels pix) {
         Buffer pixbuf = pix.getPixels();
-        if (pix.getBytesPerComponent() == 1) {
-            ByteBuffer buf = ByteBuffer.allocateDirect(pixbuf.capacity());
-            buf.put((ByteBuffer)pixbuf);
-            buf.rewind();
-            return (Image.fromByteBgraPreData(buf, pix.getWidth(), pix.getHeight()));
-        } else if (pix.getBytesPerComponent() == 4) {
-            IntBuffer buf = IntBuffer.allocate(pixbuf.capacity());
-            buf.put((IntBuffer)pixbuf);
-            buf.rewind();
-            return (Image.fromIntArgbPreData((IntBuffer)pixbuf,
-                                             pix.getWidth(), pix.getHeight()));
-        } else {
-            throw new IllegalArgumentException("unhandled pixel buffer: " +
-                                               pixbuf.getClass().getName());
+
+        if (pixbuf instanceof ByteBuffer src) {
+            ByteBuffer buf = ByteBuffer.allocateDirect(src.capacity());
+
+            buf.put(0, src, 0, src.capacity());
+
+            return Image.fromByteBgraPreData(buf, pix.getWidth(), pix.getHeight());
         }
+
+        if (pixbuf instanceof IntBuffer src) {
+            IntBuffer buf = IntBuffer.allocate(src.capacity());
+
+            buf.put(0, src, 0, src.capacity());
+
+            return Image.fromIntArgbPreData(buf, pix.getWidth(), pix.getHeight());
+        }
+
+        throw new IllegalArgumentException("unhandled pixel buffer: " + pixbuf.getClass().getName());
     }
 }
