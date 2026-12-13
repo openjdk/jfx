@@ -25,8 +25,6 @@
 
 package com.sun.javafx.tk.quantum;
 
-import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -41,8 +39,6 @@ import com.sun.glass.events.WindowEvent;
 import com.sun.glass.ui.*;
 import com.sun.glass.ui.Window.Level;
 import com.sun.javafx.PlatformUtil;
-import com.sun.javafx.iio.common.PushbroomScaler;
-import com.sun.javafx.iio.common.ScalerFactory;
 import com.sun.javafx.stage.HeaderButtonMetrics;
 import com.sun.javafx.stage.StagePeerListener;
 import com.sun.javafx.tk.FocusCause;
@@ -496,52 +492,7 @@ public class WindowStage extends GlassStage {
     }
 
     static Image createIconImage(Image image, int width, int height) {
-        PushbroomScaler scaler = ScalerFactory.createScaler(
-            image.getWidth(), image.getHeight(),
-            image.getBytesPerPixelUnit(),
-            width, height, true
-        );
-
-        int iwidth = image.getWidth();
-        int iheight = image.getHeight();
-        int bands = image.getBytesPerPixelUnit();
-        int stride = image.getScanlineStride();
-        int minX = image.getMinX();
-        int minY = image.getMinY();
-        int rowBytes = iwidth * bands;
-        byte[] bytes = new byte[rowBytes];
-
-        if (image.getPixelFormat() == PixelFormat.INT_ARGB_PRE) {
-            IntBuffer buf = (IntBuffer) image.getPixelBuffer();
-            int intStride = stride / 4;
-
-            for (int z = 0; z < iheight; z++) {
-                int row = (minY + z) * intStride + minX;
-
-                for (int x = 0; x < iwidth; x++) {
-                    int pixel = buf.get(row + x);
-                    int off = x * 4;
-
-                    bytes[off] = (byte) pixel;
-                    bytes[off + 1] = (byte) (pixel >>> 8);
-                    bytes[off + 2] = (byte) (pixel >>> 16);
-                    bytes[off + 3] = (byte) (pixel >>> 24);
-                }
-
-                scaler.putSourceScanline(bytes, 0);
-            }
-        } else {
-            ByteBuffer buf = (ByteBuffer) image.getPixelBuffer();
-
-            for (int z = 0; z < iheight; z++) {
-                buf.get((minY + z) * stride + minX * bands, bytes, 0, rowBytes);
-                scaler.putSourceScanline(bytes, 0);
-            }
-        }
-
-        PixelFormat iconFormat = image.getPixelFormat() == PixelFormat.INT_ARGB_PRE ? PixelFormat.BYTE_BGRA_PRE : image.getPixelFormat();
-
-        return image.iconify(scaler.getDestination(), width, height, iconFormat);
+        return PixelUtils.createScaledImage(image, width, height);
     }
 
     @Override public void setTitle(String title) {

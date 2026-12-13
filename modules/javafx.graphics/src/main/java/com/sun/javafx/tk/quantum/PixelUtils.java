@@ -34,13 +34,69 @@ import com.sun.glass.ui.Application;
 import com.sun.glass.ui.Pixels;
 import com.sun.javafx.iio.ImageFormatDescription;
 import com.sun.javafx.iio.ImageStorage;
+import com.sun.javafx.iio.common.PushbroomScaler;
+import com.sun.javafx.iio.common.ScalerFactory;
 import com.sun.javafx.image.impl.ByteRgb;
+import com.sun.javafx.image.impl.IntArgbPre;
 import com.sun.prism.Image;
 import com.sun.prism.PixelFormat;
 
-class PixelUtils {
+public class PixelUtils {
 
     private PixelUtils() {
+    }
+
+    public static Image createScaledImage(Image image, int width, int height) {
+        PixelFormat format = image.getPixelFormat();
+
+        if (format != PixelFormat.INT_ARGB_PRE
+                && format != PixelFormat.BYTE_RGB
+                && format != PixelFormat.BYTE_BGRA_PRE
+                && format != PixelFormat.BYTE_GRAY) {
+            throw new IllegalArgumentException("unsupported image format: " + format);
+        }
+
+        int iwidth = image.getWidth();
+        int iheight = image.getHeight();
+        int bands = image.getBytesPerPixelUnit();
+        int stride = image.getScanlineStride();
+        int minX = image.getMinX();
+        int minY = image.getMinY();
+        int rowBytes = iwidth * bands;
+        byte[] bytes = new byte[rowBytes];
+        PushbroomScaler scaler = ScalerFactory.createScaler(iwidth, iheight, bands, width, height, true);
+
+        if (format == PixelFormat.INT_ARGB_PRE) {
+            IntBuffer buf = (IntBuffer) image.getPixelBuffer();
+            int intStride = stride / 4;
+
+            for (int z = 0; z < iheight; z++) {
+                int row = (minY + z) * intStride + minX;
+
+                for (int x = 0; x < iwidth; x++) {
+                    int pixel = buf.get(row + x);
+                    int off = x * 4;
+
+                    bytes[off] = (byte) pixel;
+                    bytes[off + 1] = (byte) (pixel >>> 8);
+                    bytes[off + 2] = (byte) (pixel >>> 16);
+                    bytes[off + 3] = (byte) (pixel >>> 24);
+                }
+
+                scaler.putSourceScanline(bytes, 0);
+            }
+        } else {
+            ByteBuffer buf = (ByteBuffer) image.getPixelBuffer();
+
+            for (int z = 0; z < iheight; z++) {
+                buf.get((minY + z) * stride + minX * bands, bytes, 0, rowBytes);
+                scaler.putSourceScanline(bytes, 0);
+            }
+        }
+
+        PixelFormat iconFormat = format == PixelFormat.INT_ARGB_PRE ? PixelFormat.BYTE_BGRA_PRE : format;
+
+        return image.iconify(scaler.getDestination(), width, height, iconFormat);
     }
 
     private static ImageFormatDescription[] supportedFormats =
