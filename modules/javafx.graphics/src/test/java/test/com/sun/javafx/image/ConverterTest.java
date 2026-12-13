@@ -667,6 +667,22 @@ public class ConverterTest {
         assertNotNull(PixelUtils.getConverter(ByteBgr.getter, ByteBgr.setter));
         assertNotNull(PixelUtils.getConverter(IntArgbPre.getter, IntArgbPre.setter));
         assertNotNull(PixelUtils.getConverter(ByteBgraPre.getter, IntArgbPre.setter));
+        assertNotNull(PixelUtils.getI2BConverter(IntArgbPre.getter, ByteArgb.setter));
+    }
+
+    @Test
+    public void testIntArgbPreToByteArgbConverter() {
+        IntBuffer src = IntBuffer.allocate(1);
+        ByteBuffer dst = ByteBuffer.allocate(4);
+
+        src.put(0, 0x80804020);
+
+        IntArgbPre.ToByteArgbConverter().convert(src, 0, 1, dst, 0, 4, 1, 1);
+
+        assertEquals(0x80, dst.get(0) & 0xff);
+        assertEquals(0xff, dst.get(1) & 0xff);
+        assertEquals(0x80, dst.get(2) & 0xff);
+        assertEquals(0x40, dst.get(3) & 0xff);
     }
 
     @Test

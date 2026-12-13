@@ -158,21 +158,27 @@ public class PixelUtils {
                                       image.getPixelScale());
             return pixels;
         } else if (pixelType == PixelFormat.DataType.INT) {
-            if (ByteOrder.nativeOrder() != ByteOrder.LITTLE_ENDIAN) {
-                final String MSG = "INT_ARGB_PRE only supported for LITTLE_ENDIAN machines";
-                throw new UnsupportedOperationException(MSG);
-            }
-            /*
-             * Glass only returns BYTE_BGRA_PRE and our only INT PixelFormat
-             * is INT_ARGB_PRE == BYTE_BGRA_PRE.  No conversion necessary.
-             */
             IntBuffer ints = (IntBuffer)image.getPixelBuffer();
-            pixels = app.createPixels(image.getWidth(),
-                                      image.getHeight(),
-                                      ints,
-                                      image.getPixelScale(),
-                                      image.getPixelScale());
-            return pixels;
+            int w = image.getWidth();
+            int h = image.getHeight();
+            int scanInts = image.getScanlineStride() / 4;
+            int srcOffset = image.getMinY() * scanInts + image.getMinX();
+
+            if (nativeFormat == Pixels.Format.BYTE_BGRA_PRE && ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN) {
+                return app.createPixels(w, h, ints, image.getPixelScale(), image.getPixelScale());
+            }
+
+            ByteBuffer bytes = ByteBuffer.allocate(w * h * 4);
+
+            if (nativeFormat == Pixels.Format.BYTE_BGRA_PRE) {
+                IntArgbPre.ToByteBgraPreConverter().convert(ints, srcOffset, scanInts, bytes, 0, w * 4, w, h);
+            } else if (nativeFormat == Pixels.Format.BYTE_ARGB) {
+                IntArgbPre.ToByteArgbConverter().convert(ints, srcOffset, scanInts, bytes, 0, w * 4, w, h);
+            } else {
+                throw new IllegalArgumentException("unhandled native format: " + nativeFormat);
+            }
+
+            return app.createPixels(w, h, bytes, image.getPixelScale(), image.getPixelScale());
         } else {
             throw new IllegalArgumentException("unhandled image type: " + pixelType);
         }

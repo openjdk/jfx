@@ -53,6 +53,14 @@ public class IntArgbPre {
         return ToByteBgraPreObj;
     }
 
+    private static IntToBytePixelConverter ToByteArgbObj;
+    public static IntToBytePixelConverter ToByteArgbConverter() {
+        if (ToByteArgbObj == null) {
+            ToByteArgbObj = General.create(IntArgbPre.getter, ByteArgb.setter);
+        }
+        return ToByteArgbObj;
+    }
+
     public static IntToIntPixelConverter ToIntArgbConverter() {
         return IntArgbPre.ToIntArgbConv.instance;
     }
