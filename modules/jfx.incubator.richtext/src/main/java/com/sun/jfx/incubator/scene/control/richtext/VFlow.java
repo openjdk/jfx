@@ -924,8 +924,11 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
             // folding decoration
             if (fold != null) {
-                Font f = RichUtils.codeAreaFont(this);
-                cell.addFoldingDecoration(f);
+                String sym = fold.symbol();
+                if (sym != null) {
+                    Font f = RichUtils.codeAreaFont(this);
+                    cell.addFoldingDecoration(f, sym);
+                }
             }
         }
 

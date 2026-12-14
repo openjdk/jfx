@@ -188,7 +188,7 @@ public class FoldController implements StyledTextModel.Listener {
         for (int i = collapsed.size() - 1; i >= 0; i--) {
             FoldRange f = collapsed.get(i);
             if (f.start() >= min) {
-                f = new FoldRange(f.start() + delta, f.end() + delta);
+                f = new FoldRange(f.start() + delta, f.end() + delta, f.symbol());
                 collapsed.set(i, f);
             }
         }

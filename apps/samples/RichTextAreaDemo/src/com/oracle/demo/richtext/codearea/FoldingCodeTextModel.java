@@ -42,7 +42,16 @@ import jfx.incubator.scene.control.richtext.model.FoldRange;
  */
 public class FoldingCodeTextModel extends CodeTextModel {
 
-    public FoldingCodeTextModel() {
+    private final String symbol;
+    private static final String[] symbols = {
+        "…",
+        "❄",
+        "✿✿",
+        null
+    };
+
+    public FoldingCodeTextModel(String symbol) {
+        this.symbol = symbol;
     }
 
     static class Fold {
@@ -120,6 +129,16 @@ public class FoldingCodeTextModel extends CodeTextModel {
     }
 
     private FoldRange toFoldRange(Fold f) {
-        return new FoldRange(f.start, f.end);
+        String s;
+        if (symbol == null) {
+            int ix = f.start % symbols.length;
+            s = symbols[ix];
+            if (s != null) {
+                s = s + (f.start + 1);
+            }
+        } else {
+            s = symbol;
+        }
+        return new FoldRange(f.start, f.end, s);
     }
 }

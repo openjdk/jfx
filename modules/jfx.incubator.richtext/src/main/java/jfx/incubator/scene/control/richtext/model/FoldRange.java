@@ -25,14 +25,27 @@
 
 package jfx.incubator.scene.control.richtext.model;
 
+import com.sun.jfx.incubator.scene.control.richtext.Params;
+
 /**
  * Describes the range of paragraphs in the model which can be collapsed (folded) in the view.
  *
  * @param start the start paragraph index
  * @param end the end paragraph index, inclusive
+ * @param symbol the symbol to be displayed when the range is collapsed (can be null)
  * @since 29
  */
-public record FoldRange(int start, int end) {
+public record FoldRange(int start, int end, String symbol) {
+
+    /**
+     * Constructs the fold range with the default symbol {@code }.
+     *
+     * @param start the start paragraph index
+     * @param end the end paragraph index, inclusive
+     */
+    public static FoldRange of(int start, int end) {
+        return new FoldRange(start, end, Params.FOLD_SYMBOL);
+    }
 
     /**
      * Returns true if the specified paragraph index is within this range.

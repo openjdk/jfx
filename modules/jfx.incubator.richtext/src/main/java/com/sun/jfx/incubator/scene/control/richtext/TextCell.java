@@ -562,8 +562,8 @@ public final class TextCell extends BorderPane {
     }
 
     /// Adds an ellipsis node at the end of the text to indicate code folding
-    public void addFoldingDecoration(Font f) {
-        FoldDecoration d = new FoldDecoration((TextFlow)content, f);
+    public void addFoldingDecoration(Font f, String symbol) {
+        FoldDecoration d = new FoldDecoration((TextFlow)content, f, symbol);
         getChildren().add(d);
     }
 

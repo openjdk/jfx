@@ -124,8 +124,8 @@ public class CodeTextModel extends BasicTextModel {
     }
 
     /**
-     * Returns the list of fold ranges starting within the specified range.
-     * Nested ranges are allowed, but must have distinct {@code start} indexes.
+     * Returns the list of fold ranges intersecting with the specified range.
+     * Nested ranges are allowed, however all ranges must have distinct {@code start} indexes.
      * A {@code null} return value indicates that the model does not support folding.
      * The ranges should be considered transient - they stop being valid once a paragraph is added or removed.
      * The order of ranges in the list is not important.

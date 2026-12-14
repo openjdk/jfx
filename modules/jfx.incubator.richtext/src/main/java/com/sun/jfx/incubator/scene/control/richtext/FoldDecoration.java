@@ -26,21 +26,24 @@
 package com.sun.jfx.incubator.scene.control.richtext;
 
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.PathElement;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
+import javafx.scene.text.TextBoundsType;
 import javafx.scene.text.TextFlow;
 import com.sun.jfx.incubator.scene.control.richtext.util.RichUtils;
 
 public class FoldDecoration extends Text {
 
-    public FoldDecoration(TextFlow owner, Font f) {
-        super(Params.FOLD_SYMBOL);
+    public FoldDecoration(TextFlow owner, Font f, String symbol) {
+        super(symbol);
         getStyleClass().add("fold-decoration");
         setFont(f);
         setManaged(false);
+        setBoundsType(TextBoundsType.VISUAL);
 
         owner.widthProperty().subscribe((_) -> {
             updateLocation(owner);
@@ -51,37 +54,43 @@ public class FoldDecoration extends Text {
     private void updateLocation(TextFlow flow) {
         double h = getFont().getSize() / 2.0;
         int len = RichUtils.getTextLength(flow);
+        double xmax = Double.NEGATIVE_INFINITY;
+        double ymin = Double.POSITIVE_INFINITY;
+        double ymax = Double.NEGATIVE_INFINITY;
         if (len == 0) {
-            Bounds b = flow.getBoundsInParent();
-            setLayoutX(b.getMaxX());
-            setLayoutY(b.getMaxY() - h);
+            Bounds b = flow.getLayoutBounds();
+            xmax = b.getMinX();
+            ymin = b.getMinY();
+            ymax = b.getMaxY();
         } else {
-            double xmax = Double.NEGATIVE_INFINITY;
-            double ymax = Double.NEGATIVE_INFINITY;
             PathElement[] es = flow.getRangeShape(len - 1, len, false);
             for (PathElement em : es) {
+                double x;
+                double y;
                 if (em instanceof MoveTo t) {
-                    double x = t.getX();
-                    double y = t.getY();
-                    if (xmax < x) {
-                        xmax = x;
-                    }
-                    if (ymax < y) {
-                        ymax = y;
-                    }
-                } else if (em instanceof LineTo t) {
-                    double x = t.getX();
-                    double y = t.getY();
-                    if (xmax < x) {
-                        xmax = x;
-                    }
-                    if (ymax < y) {
-                        ymax = y;
-                    }
+                    x = t.getX();
+                    y = t.getY();
+                 } else if (em instanceof LineTo t) {
+                    x = t.getX();
+                    y = t.getY();
+                } else {
+                    continue;
+                }
+                if (xmax < x) {
+                    xmax = x;
+                }
+                if (ymin > y) {
+                    ymin = y;
+                }
+                if (ymax < y) {
+                    ymax = y;
                 }
             }
-            setLayoutX(xmax);
-            setLayoutY(ymax - h);
+
+            Point2D p = flow.localToParent(xmax, (ymin + ymax) / 2.0);
+            Bounds b = getLayoutBounds();
+            setLayoutX(p.getX() - b.getMinX());
+            setLayoutY(p.getY() - (b.getMinY() + b.getMaxY()) / 2.0);
         }
     }
 }

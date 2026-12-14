@@ -204,8 +204,8 @@ public class CodeAreaDemoPane extends BorderPane {
         model.getItems().setAll(
             new NamedValue<>("<null>", null),
             new NamedValue<>("CodeTextModel", new CodeTextModel()),
-            new NamedValue<>("Code Folding (1)", mkFoldingModel(1)),
-            new NamedValue<>("Code Folding (100)", mkFoldingModel(100))
+            new NamedValue<>("Code Folding (5, null)", mkFoldingModel(5, null)),
+            new NamedValue<>("Code Folding (100, ❄)", mkFoldingModel(100, "❄"))
         );
         model.getSelectionModel().selectedItemProperty().addListener((_, _, v) -> {
             modelProperty.set(v.value());
@@ -374,7 +374,7 @@ public class CodeAreaDemoPane extends BorderPane {
         control.applyStyle(ca, an, m);
     }
 
-    private static FoldingCodeTextModel mkFoldingModel(int count) {
+    private static FoldingCodeTextModel mkFoldingModel(int count, String symbol) {
         String folds =
             """
             {
@@ -393,7 +393,7 @@ public class CodeAreaDemoPane extends BorderPane {
             }
             """.repeat(count);
 
-        FoldingCodeTextModel m = new FoldingCodeTextModel();
+        FoldingCodeTextModel m = new FoldingCodeTextModel(symbol);
         m.replace(null, TextPos.ZERO, TextPos.ZERO, folds);
         return m;
     }
