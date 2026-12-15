@@ -37,7 +37,6 @@ import javafx.beans.value.ObservableDoubleValue;
 import javafx.event.EventHandler;
 import javafx.geometry.Bounds;
 import javafx.geometry.HPos;
-import javafx.geometry.NodeOrientation;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.AccessibleAttribute;
@@ -59,7 +58,6 @@ import javafx.scene.text.Text;
 import com.sun.javafx.scene.control.behavior.PasswordFieldBehavior;
 import com.sun.javafx.scene.control.behavior.TextFieldBehavior;
 import com.sun.javafx.scene.control.behavior.TextInputControlBehavior;
-import com.sun.javafx.scene.shape.TextHelper;
 
 /**
  * Default skin implementation for the {@link TextField} control.
@@ -246,7 +244,7 @@ public class TextFieldSkin extends TextInputControlSkin<TextField> {
         });
         caretPath.layoutXProperty().bind(textTranslateX);
         textNode.caretShapeProperty().addListener(observable -> {
-            caretPath.getElements().setAll(textNode.caretShapeProperty().get());
+            caretPath.getElements().setAll(toSkinShape(textNode, textNode.caretShapeProperty().get()));
 
             /* On replacing same text using keyboard shortcut,
              * caret position is not updated.
@@ -526,7 +524,7 @@ public class TextFieldSkin extends TextInputControlSkin<TextField> {
             height = textNodeBounds.getMaxY();
         } else {
             characterBoundingPath.getElements().clear();
-            characterBoundingPath.getElements().addAll(textNode.rangeShape(index, index + 1));
+            characterBoundingPath.getElements().addAll(toSkinShape(textNode, textNode.rangeShape(index, index + 1)));
             characterBoundingPath.setLayoutX(textNode.getLayoutX());
             characterBoundingPath.setLayoutY(textNode.getLayoutY());
 
@@ -547,12 +545,12 @@ public class TextFieldSkin extends TextInputControlSkin<TextField> {
 
     /** {@inheritDoc} */
     @Override protected PathElement[] getUnderlineShape(int start, int end) {
-        return textNode.underlineShape(start, end);
+        return toSkinShape(textNode, textNode.underlineShape(start, end));
     }
 
     /** {@inheritDoc} */
     @Override protected PathElement[] getRangeShape(int start, int end) {
-        return textNode.rangeShape(start, end);
+        return toSkinShape(textNode, textNode.rangeShape(start, end));
     }
 
     /** {@inheritDoc} */
@@ -601,7 +599,8 @@ public class TextFieldSkin extends TextInputControlSkin<TextField> {
         double hitY = (caretBounds.getMinY() + caretBounds.getMaxY()) / 2;
         HitInfo hit = hitTest(new Point2D(hitX, hitY));
         boolean leading = hit.isLeading();
-        Path charShape = new Path(textNode.rangeShape(hit.getCharIndex(), hit.getCharIndex() + 1));
+        int charIndex = hit.getCharIndex();
+        Path charShape = new Path(toSkinShape(textNode, textNode.rangeShape(charIndex, charIndex + 1)));
         if ((moveRight && charShape.getLayoutBounds().getMaxX() > caretBounds.getMaxX()) ||
                 (!moveRight && charShape.getLayoutBounds().getMinX() < caretBounds.getMinX())) {
             leading = !leading;
@@ -756,7 +755,7 @@ public class TextFieldSkin extends TextInputControlSkin<TextField> {
             textNode.selectionEndProperty().set(newValue.getEnd());
         }
 
-        PathElement[] elements = textNode.selectionShapeProperty().get();
+        PathElement[] elements = toSkinShape(textNode, textNode.selectionShapeProperty().get());
         if (elements == null) {
             selectionHighlightPath.getElements().clear();
         } else {
@@ -943,10 +942,6 @@ public class TextFieldSkin extends TextInputControlSkin<TextField> {
     }
 
     private final HitInfo hitTest(Point2D p) {
-        if (getSkinnable().getEffectiveNodeOrientation() == NodeOrientation.RIGHT_TO_LEFT) {
-            double x = TextHelper.getVisualWidth(getTextNode()) - p.getX();
-            p = new Point2D(x, p.getY());
-        }
-        return textNode.hitTest(p);
+        return textNode.hitTest(textCoordinates(textNode, p));
     }
 }
