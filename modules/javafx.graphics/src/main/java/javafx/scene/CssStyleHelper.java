@@ -681,37 +681,7 @@ final class CssStyleHelper {
             }
 
             try {
-                StyleableProperty styleableProperty = cssMetaData.getStyleableProperty(node);
-                final StyleOrigin originOfCurrentValue = styleableProperty.getStyleOrigin();
-                final StyleOrigin originOfCalculatedValue = calculatedValue.getOrigin();
-
-                if (originOfCalculatedValue == null) {
-                    continue;
-                }
-
-                if (originOfCurrentValue == StyleOrigin.USER) {
-                    if (originOfCalculatedValue == StyleOrigin.USER_AGENT) {
-                        continue;
-                    }
-                }
-
-                final Object value = calculatedValue.getValue();
-                final Object currentValue = styleableProperty.getValue();
-
-                if ((originOfCurrentValue != originOfCalculatedValue)
-                        || (currentValue != null
-                        ? currentValue.equals(value) == false
-                        : value != null)) {
-
-                    if (LOGGER.isLoggable(Level.FINER)) {
-                        LOGGER.finer(property + ", call applyStyle: " + styleableProperty + ", value =" +
-                                String.valueOf(value) + ", originOfCalculatedValue=" + originOfCalculatedValue);
-                    }
-                    styleableProperty.applyStyle(originOfCalculatedValue, value);
-
-                    CalculatedValue initialValue = new CalculatedValue(currentValue, originOfCurrentValue, true);
-                    cacheContainer.cssSetProperties.put(cssMetaData, initialValue);
-                }
+                applyCalculatedValue(node, cssMetaData, calculatedValue);
             } catch (Exception e) {
                 // This exception should have been handled by transitionToState().
                 // Here, we will not try to reset the value but only log the warning.
@@ -847,61 +817,7 @@ final class CssStyleHelper {
                     continue;
                 }
 
-                StyleableProperty styleableProperty = cssMetaData.getStyleableProperty(node);
-
-                // need to know who set the current value - CSS, the user, or init
-                final StyleOrigin originOfCurrentValue = styleableProperty.getStyleOrigin();
-
-
-                // JDK-8110994:
-                // If the user set the property and there is a style and
-                // the style came from the user agent stylesheet, then
-                // skip the value. A style from a user agent stylesheet should
-                // not override the user set style.
-                //
-                // Note: this check should be after the value was added to the cache
-                // as the cache is shared between all properties with the same pseudo states,
-                // and not all of the nodes will have the property set manually.
-                //
-                final StyleOrigin originOfCalculatedValue = calculatedValue.getOrigin();
-
-                // A calculated value should never have a null style origin since that would
-                // imply the style didn't come from a stylesheet or in-line style.
-                if (originOfCalculatedValue == null) {
-                    assert false : styleableProperty.toString();
-                    continue;
-                }
-
-                if (originOfCurrentValue == StyleOrigin.USER) {
-                    if (originOfCalculatedValue == StyleOrigin.USER_AGENT) {
-                        continue;
-                    }
-                }
-
-                final Object value = calculatedValue.getValue();
-
-                // JDK-8102176: Only apply the style if something has changed. Since an animated transition might be
-                // affecting the property, make sure that we compare the calculated value to the after-change style
-                // value of the property, and not to its current value.
-                if (originOfCurrentValue != originOfCalculatedValue
-                        || !StyleablePropertyHelper.equalsEndValue(styleableProperty, value)) {
-
-                    if (LOGGER.isLoggable(Level.FINER)) {
-                        LOGGER.finer(property + ", call applyStyle: " + styleableProperty + ", value =" +
-                                String.valueOf(value) + ", originOfCalculatedValue=" + originOfCalculatedValue);
-                    }
-
-                    styleableProperty.applyStyle(originOfCalculatedValue, value);
-
-                    if (cacheContainer.cssSetProperties.containsKey(cssMetaData) == false) {
-                        // track this property
-                        CalculatedValue initialValue = new CalculatedValue(
-                            cssMetaData.getInitialValue(node), originOfCurrentValue, false);
-                        cacheContainer.cssSetProperties.put(cssMetaData, initialValue);
-                    }
-
-                }
-
+                applyCalculatedValue(node, cssMetaData, calculatedValue);
             } catch (Exception e) {
 
                 StyleableProperty styleableProperty = cssMetaData.getStyleableProperty(node);
@@ -1053,6 +969,53 @@ final class CssStyleHelper {
         }
 
         return calculatedValue;
+    }
+
+    /**
+     * Applies the calculated value to the property and tracks it as set by CSS.
+     * Nothing is applied when the value is unchanged or a user set value would be overridden by a user agent style.
+     */
+    private void applyCalculatedValue(Node node, CssMetaData<Styleable, ?> cssMetaData, CalculatedValue calculatedValue) {
+        StyleableProperty styleableProperty = cssMetaData.getStyleableProperty(node);
+
+        // need to know who set the current value - CSS, the user, or init
+        final StyleOrigin originOfCurrentValue = styleableProperty.getStyleOrigin();
+        final StyleOrigin originOfCalculatedValue = calculatedValue.getOrigin();
+
+        // A calculated value should never have a null style origin since that would
+        // imply the style didn't come from a stylesheet or in-line style.
+        if (originOfCalculatedValue == null) {
+            assert false : styleableProperty.toString();
+            return;
+        }
+
+        // JDK-8110994: A style from a user agent stylesheet should not override the user set style.
+        if (originOfCurrentValue == StyleOrigin.USER && originOfCalculatedValue == StyleOrigin.USER_AGENT) {
+            return;
+        }
+
+        final Object value = calculatedValue.getValue();
+
+        // JDK-8102176: Only apply the style if something has changed. Since an animated transition might be
+        // affecting the property, make sure that we compare the calculated value to the after-change style
+        // value of the property, and not to its current value.
+        if (originOfCurrentValue == originOfCalculatedValue
+                && StyleablePropertyHelper.equalsEndValue(styleableProperty, value)) {
+            return;
+        }
+
+        if (LOGGER.isLoggable(Level.FINER)) {
+            LOGGER.finer(cssMetaData.getProperty() + ", call applyStyle: " + styleableProperty + ", value =" +
+                    value + ", originOfCalculatedValue=" + originOfCalculatedValue);
+        }
+
+        styleableProperty.applyStyle(originOfCalculatedValue, value);
+
+        if (!cacheContainer.cssSetProperties.containsKey(cssMetaData)) {
+            CalculatedValue initialValue = new CalculatedValue(
+                cssMetaData.getInitialValue(node), originOfCurrentValue, false);
+            cacheContainer.cssSetProperties.put(cssMetaData, initialValue);
+        }
     }
 
     /**

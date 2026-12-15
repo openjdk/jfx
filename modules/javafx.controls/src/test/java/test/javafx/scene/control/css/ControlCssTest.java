@@ -40,9 +40,11 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import test.com.sun.javafx.pgstub.StubToolkit;
 import test.com.sun.javafx.scene.control.infrastructure.StageLoader;
 
 import java.nio.charset.StandardCharsets;
@@ -263,6 +265,41 @@ public class ControlCssTest {
 
         // There should be only a single change.
         assertEquals(List.of(new Insets(80)), observed);
+    }
+
+    /**
+     * When the font changes during a transition, the recalculated relative size must become the new target value,
+     * even if it is equal to the current animated value.
+     */
+    @Test
+    void testRelativeSizeRecalculationUpdatesTransitionTarget() {
+        StubToolkit toolkit = (StubToolkit) Toolkit.getToolkit();
+        toolkit.setCurrentTime(0);
+
+        Label label = new Label("Test");
+        label.setFont(Font.font(10));
+
+        Scene scene = new Scene(new StackPane(label));
+        scene.getStylesheets().add(toBase64("""
+                .label { -fx-translate-x: 1em; transition: -fx-translate-x 2s linear; }
+                .label.wide { -fx-translate-x: 2em; }
+                """));
+        stageLoader = new StageLoader(scene);
+
+        assertEquals(10, label.getTranslateX());
+
+        label.getStyleClass().add("wide");
+        toolkit.firePulse();
+
+        toolkit.setCurrentTime(1000);
+        toolkit.handleAnimation();
+        assertEquals(15, label.getTranslateX());
+
+        label.setFont(Font.font(7.5));
+
+        toolkit.setCurrentTime(2000);
+        toolkit.handleAnimation();
+        assertEquals(15, label.getTranslateX());
     }
 
     private static void swapRootWhenAddedToScene(Node node) {
