@@ -1077,7 +1077,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         if (!control.isWrapText()) {
             double targetx = viewPortWidth * hFraction;
             double x = ((targetx < (viewPortWidth / 2.0)) ? c.getMinX() : c.getMaxX()) - targetx;
-            setOffsetX(x);
+            scrollHorizontalPixels(x - getOffsetX());
         }
 
         // it's possible for the scrollbar(s) to appear and hide the caret

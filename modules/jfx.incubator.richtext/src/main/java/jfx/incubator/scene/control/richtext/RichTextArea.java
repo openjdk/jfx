@@ -2696,10 +2696,12 @@ public class RichTextArea extends Control {
     }
 
     /**
-     * Attempts to scroll the caret to the location within the viewport determined by the fraction alongside each axis.
-     * For example, calling this method with (0, 0.5) positions the caret at the left side halfway down vertically.
+     * Attempts to scroll the caret to the location within the viewport determined by the fraction alongside each axis,
+     * within the range available using the mouse or keyboard.
+     * For example, calling this method with (0, 0.5) tries to position the caret at the left side halfway down
+     * vertically, subject to the scroll limit.
      * Both parameters are clamped to be within [0.0 ... 1.0] range, {@link Double#NaN} is treated as 0.0.
-     * The {@code horFraction} parameter is ignored when {@link #wrapTextProperty()} is {@code true}.
+     * The {@code hFraction} parameter is ignored when {@link #wrapTextProperty()} is {@code true}.
      * This method is a no-op when the skin or the selection is {@code null}.
      *
      * @param hFraction the fraction of the viewport width

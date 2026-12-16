@@ -1450,7 +1450,7 @@ public class RichTextAreaTest {
     }
 
     /// Tests `scrollCaretInView()` by cycling through all of the combinations of
-    /// (wrapText, horFraction, verFraction, caret position)
+    /// (wrapText, hFraction, vFraction, caret position)
     /// and checks that either the origin or xoffset has changed as a result.
     /// Due to `StubLayout` limitations this test does not verify the actual caret position within the viewport.
     @Test

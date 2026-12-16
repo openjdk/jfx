@@ -100,8 +100,8 @@ public class RichTextAreaDemoPane extends BorderPane {
     public final ROptionPane op;
     public final RichTextArea control;
     public final ComboBox<ModelChoice> modelField;
-    private final ComboBox<String> horFraction;
-    private final ComboBox<String> verFraction;
+    private final ComboBox<String> hFraction;
+    private final ComboBox<String> vFraction;
 
     public RichTextAreaDemoPane(boolean useContentSize) {
         FX.name(this, "RichTextAreaDemoPane");
@@ -259,8 +259,8 @@ public class RichTextAreaDemoPane extends BorderPane {
             control.setSkin(new RichTextAreaSkin(control));
         });
 
-        horFraction = fractionCombo("horFraction");
-        verFraction = fractionCombo("verFraction");
+        hFraction = fractionCombo("hFraction");
+        vFraction = fractionCombo("vFraction");
         Button scrollButton = new Button("Scroll to");
         scrollButton.setOnAction((ev) -> {
             scrollTo();
@@ -287,7 +287,7 @@ public class RichTextAreaDemoPane extends BorderPane {
         op.option(trackHeight);
         op.option(new Separator());
         op.option(replaceSkin);
-        op.option(new HBox(2, scrollButton, horFraction, verFraction));
+        op.option(new HBox(2, scrollButton, hFraction, vFraction));
 
         setCenter(vsplit);
 
@@ -819,8 +819,9 @@ public class RichTextAreaDemoPane extends BorderPane {
     }
 
     private void scrollTo() {
-        double x = parseFraction(horFraction);
-        double y = parseFraction(verFraction);
+        double x = parseFraction(hFraction);
+        double y = parseFraction(vFraction);
         control.scrollCaretInView(x, y);
+        control.requestFocus();
     }
 }
