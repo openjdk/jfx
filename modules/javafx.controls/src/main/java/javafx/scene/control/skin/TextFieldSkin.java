@@ -243,7 +243,7 @@ public class TextFieldSkin extends TextInputControlSkin<TextField> {
             }
         });
         caretPath.layoutXProperty().bind(textTranslateX);
-        textNode.caretShapeProperty().addListener(observable -> {
+        registerInvalidationListener(textNode.caretShapeProperty(), observable -> {
             caretPath.getElements().setAll(toSkinShape(textNode, textNode.caretShapeProperty().get()));
 
             /* On replacing same text using keyboard shortcut,
