@@ -27,6 +27,7 @@ package test.javafx.scene.text;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.fail;
 import java.util.concurrent.CountDownLatch;
@@ -94,6 +95,58 @@ public class TextNodeTest {
         assertCaretEquals(text.caretShape(0, true), right, top, right, top + height);
         assertCaretEquals(text.caretShape(length - 1, false), left, top, left, top + height);
         assertBoundsEquals(text.getRangeShape(0, length, false), left, top, width, height);
+    }
+
+    @Test
+    public void testRTLSplitCaret() {
+        String prefix = "Arabic";
+        String rtlRun = "اَلْعَرَبِيَّةُ";
+        String suffix = "xx";
+        Font font = Font.font(16);
+        Text text = new Text(prefix + rtlRun + suffix);
+        text.setFont(font);
+        text.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
+        text.setTextOrigin(VPos.TOP);
+        text.setX(17);
+        text.setY(29);
+        text.setWrappingWidth(300);
+
+        Text prefixText = new Text(prefix);
+        prefixText.setFont(font);
+        Text suffixText = new Text(suffix);
+        suffixText.setFont(font);
+
+        Rectangle2D lineBounds = text.getLayoutInfo().getTextLine(0, false).bounds();
+        double right = text.getX() + text.getWrappingWidth();
+        double left = right - lineBounds.getWidth();
+        double top = text.getY();
+        double bottom = top + lineBounds.getHeight();
+
+        int firstRTL = prefix.length();
+        int lastRTL = firstRTL + rtlRun.length() - 1;
+        double rtlRight = right - prefixText.getLayoutBounds().getWidth();
+        double rtlLeft = left + suffixText.getLayoutBounds().getWidth();
+
+        assertSplitCaret(text.caretShape(firstRTL, true), rtlRight, right, top, bottom);
+        assertSplitCaret(text.caretShape(lastRTL, false), rtlLeft, left, top, bottom);
+    }
+
+    private static void assertSplitCaret(PathElement[] caret, double upperX, double lowerX,
+                                         double top, double bottom) {
+        assertEquals(4, caret.length, "Split caret must have two segments");
+        double middle = (top + bottom) / 2;
+        assertCaretSegment(caret[0], caret[1], upperX, top, middle);
+        assertCaretSegment(caret[2], caret[3], lowerX, middle, bottom);
+    }
+
+    private static void assertCaretSegment(PathElement start, PathElement end,
+                                           double x, double top, double bottom) {
+        MoveTo move = assertInstanceOf(MoveTo.class, start);
+        LineTo line = assertInstanceOf(LineTo.class, end);
+        assertEquals(x, move.getX(), EPSILON, "Caret segment start X");
+        assertEquals(x, line.getX(), EPSILON, "Caret segment end X");
+        assertEquals(top, move.getY(), EPSILON, "Caret segment start Y");
+        assertEquals(bottom, line.getY(), EPSILON, "Caret segment end Y");
     }
 
     public void assertBoundsEquals(PathElement[] boundsShape,

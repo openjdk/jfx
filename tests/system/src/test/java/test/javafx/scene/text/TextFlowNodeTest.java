@@ -106,6 +106,50 @@ public class TextFlowNodeTest {
                 textBounds, 0, 0);
     }
 
+    @Test
+    public void testRTLSplitCaret() {
+        Text prefix = new Text("Arabic");
+        Text rtlRun = new Text("اَلْعَرَبِيَّةُ");
+        Text suffix = new Text("xx");
+        Font font = Font.font(16);
+        prefix.setFont(font);
+        rtlRun.setFont(font);
+        suffix.setFont(font);
+
+        TextFlow flow = new TextFlow(prefix, rtlRun, suffix);
+        flow.setNodeOrientation(NodeOrientation.RIGHT_TO_LEFT);
+        flow.setPadding(new Insets(11, 17, 19, 23));
+        flow.resize(300, flow.prefHeight(300));
+        flow.layout();
+
+        Bounds rtlBounds = rtlRun.getBoundsInParent();
+        int firstRTL = prefix.getText().length();
+        int lastRTL = firstRTL + rtlRun.getText().length() - 1;
+
+        assertSplitCaret(flow.getCaretShape(firstRTL, true), rtlBounds.getMaxX(),
+                prefix.getBoundsInParent().getMaxX(), rtlBounds.getMinY(), rtlBounds.getMaxY());
+        assertSplitCaret(flow.getCaretShape(lastRTL, false), rtlBounds.getMinX(),
+                suffix.getBoundsInParent().getMinX(), rtlBounds.getMinY(), rtlBounds.getMaxY());
+    }
+
+    private static void assertSplitCaret(PathElement[] caret, double upperX, double lowerX,
+                                         double top, double bottom) {
+        assertEquals(4, caret.length, "Split caret must have two segments");
+        double middle = (top + bottom) / 2;
+        assertCaretSegment(caret[0], caret[1], upperX, top, middle);
+        assertCaretSegment(caret[2], caret[3], lowerX, middle, bottom);
+    }
+
+    private static void assertCaretSegment(PathElement start, PathElement end,
+                                           double x, double top, double bottom) {
+        MoveTo move = assertInstanceOf(MoveTo.class, start);
+        LineTo line = assertInstanceOf(LineTo.class, end);
+        assertEquals(x, move.getX(), EPSILON, "Caret segment start X");
+        assertEquals(x, line.getX(), EPSILON, "Caret segment end X");
+        assertEquals(top, move.getY(), EPSILON, "Caret segment start Y");
+        assertEquals(bottom, line.getY(), EPSILON, "Caret segment end Y");
+    }
+
     private static void assertShapesMatchText(PathElement[] caret, PathElement[] range,
             Bounds textBounds, double insetX, double insetY) {
 
