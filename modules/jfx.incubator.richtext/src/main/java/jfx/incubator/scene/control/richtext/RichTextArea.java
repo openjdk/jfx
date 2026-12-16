@@ -2702,7 +2702,7 @@ public class RichTextArea extends Control {
      * vertically, subject to the scroll limit.
      * Both parameters are clamped to be within [0.0 ... 1.0] range, {@link Double#NaN} is treated as 0.0.
      * The {@code hFraction} parameter is ignored when {@link #wrapTextProperty()} is {@code true}.
-     * This method is a no-op when the skin or the selection is {@code null}.
+     * This method is a no-op when the skin or the caret position is {@code null}.
      *
      * @param hFraction the fraction of the viewport width
      * @param vFraction the fraction of the viewport height
