@@ -4615,9 +4615,8 @@ public class TableViewTest {
         }
     }
 
-    private int rt_37853_cancelCount;
-    private int rt_37853_commitCount;
-    @Test public void test_rt_37853() {
+    @Test
+    public void testClearItemsCancelsEdit() {
         TableColumn<String,String> first = new TableColumn<>("first");
         first.setEditable(true);
         first.setCellFactory(TextFieldTableCell.forTableColumn());
@@ -4628,22 +4627,22 @@ public class TableViewTest {
             table.getItems().add("" + i);
         }
 
-        StageLoader sl = new StageLoader(table);
+        stageLoader = new StageLoader(table);
 
-        first.setOnEditCancel(editEvent -> rt_37853_cancelCount++);
-        first.setOnEditCommit(editEvent -> rt_37853_commitCount++);
+        AtomicInteger cancelCount = new AtomicInteger();
+        AtomicInteger commitCount = new AtomicInteger();
+        first.setOnEditCancel(_ -> cancelCount.incrementAndGet());
+        first.setOnEditCommit(_ -> commitCount.incrementAndGet());
 
-        assertEquals(0, rt_37853_cancelCount);
-        assertEquals(0, rt_37853_commitCount);
+        assertEquals(0, cancelCount.get());
+        assertEquals(0, commitCount.get());
 
         table.edit(1, first);
         assertNotNull(table.getEditingCell());
 
         table.getItems().clear();
-        assertEquals(1, rt_37853_cancelCount);
-        assertEquals(0, rt_37853_commitCount);
-
-        sl.dispose();
+        assertEquals(1, cancelCount.get());
+        assertEquals(0, commitCount.get());
     }
 
 
