@@ -2650,17 +2650,14 @@ public class RichTextArea extends Control {
                 if (accText != null && !accText.isEmpty()) {
                     return accText;
                 } else if (RichUtils.isEmpty(this)) {
-                    Object v = getPrompt();
-                    if (v instanceof Supplier<?> sup) {
-                        v = sup.get();
+                    VFlow f = vflow();
+                    if (f != null) {
+                        Node n = f.promptNode();
+                        if (n != null) {
+                            return n.queryAccessibleAttribute(AccessibleAttribute.TEXT);
+                        }
                     }
-                    if (v == null) {
-                        return null;
-                    } else if (v instanceof Node n) {
-                        return n.queryAccessibleAttribute(AccessibleAttribute.TEXT);
-                    } else {
-                        return v.toString();
-                    }
+                    return null;
                 }
                 return accessibilityHelper().getText();
             }
@@ -2712,7 +2709,7 @@ public class RichTextArea extends Control {
 
     /**
      * The prompt to display in the {@code RichTextArea}.  The prompt becomes visible when the model is
-     * either {@code null} or contains no text.
+     * either {@code null} or contains no text segments or embedded {@code Node}s.
      * <p>
      * For maximum flexibility, this property accepts an {@code Object} which can be either
      * <ul>
@@ -2753,6 +2750,8 @@ public class RichTextArea extends Control {
     /**
      * Sets the value of the property {@link #prompt}.  The provided {@code Supplier} might be
      * invoked zero or more times.  Any previously supplied {@code Node} will get discarded.
+     * The skin may set the following properties of the supplied {@code Node}:
+     * {@link Node#getStyleClass()}, {@link Node#visibleProperty()}, and {@link Node#managedProperty()}.
      * Supplied {@code null} value removes the prompt.
      *
      * @param sup the prompt Node supplier

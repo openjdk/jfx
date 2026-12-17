@@ -47,6 +47,7 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.NodeOrientation;
 import javafx.geometry.Point2D;
+import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
@@ -1780,10 +1781,12 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                 // show
                 promptNode.setVisible(true);
                 RichUtils.layoutInArea(promptNode, 0.0, 0.0, content.getWidth(), content.getHeight());
+                updateAccessibleText();
             } else {
                 // hide
                 if (promptNode != null) {
                     promptNode.setVisible(false);
+                    updateAccessibleText();
                 }
             }
         }
@@ -1920,5 +1923,9 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     /// Returns the prompt node (for testing only).
     public Node promptNode() {
         return (promptNode == this) ? null : promptNode;
+    }
+
+    private void updateAccessibleText() {
+        control.notifyAccessibleAttributeChanged(AccessibleAttribute.TEXT);
     }
 }

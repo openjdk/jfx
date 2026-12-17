@@ -67,10 +67,11 @@ public abstract class RichParagraph {
      * For example, a bidirectional binding between an inline control and some property in the model
      * would synchronize the model with all the views that use it.
      *
-     * @param paragraphGenerator the content generator
+     * @param paragraphGenerator the content generator, cannot be null
      * @return the RichParagraph instance
      */
     public static RichParagraph of(Supplier<Region> paragraphGenerator) {
+        Objects.requireNonNull(paragraphGenerator);
         return new RichParagraph() {
             @Override
             public final Supplier<Region> getParagraphRegion() {
@@ -96,6 +97,11 @@ public abstract class RichParagraph {
             @Override
             public StyledSegment getSegment(int index) {
                 throw new IndexOutOfBoundsException();
+            }
+
+            @Override
+            boolean isEmpty() {
+                return false;
             }
         };
     }
@@ -178,7 +184,18 @@ public abstract class RichParagraph {
             public List<Consumer<TextCell>> getHighlights(RichParagraph p) {
                 return p.getHighlights();
             }
+
+            @Override
+            public boolean isEmpty(RichParagraph p) {
+                return p.isEmpty();
+            }
         });
+    }
+
+    // returns true if the paragraph is empty: no text, no Nodes.  This could be a public API.
+    boolean isEmpty() {
+        String s = getPlainText();
+        return (s == null) ? true : (s.length() == 0);
     }
 
     /**
@@ -483,6 +500,25 @@ public abstract class RichParagraph {
                 @Override
                 List<Consumer<TextCell>> getHighlights() {
                     return _highlights;
+                }
+
+                @Override
+                boolean isEmpty() {
+                    if (getSegmentCount() == 0) {
+                        return true;
+                    }
+                    for (StyledSegment seg : _segments) {
+                        String s = seg.getText();
+                        if (s == null) {
+                            // node paragraph
+                            return false;
+                        } else {
+                            if (s.length() > 0) {
+                                return false;
+                            }
+                        }
+                    }
+                    return true;
                 }
             };
         }

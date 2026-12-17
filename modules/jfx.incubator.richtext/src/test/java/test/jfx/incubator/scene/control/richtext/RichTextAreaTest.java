@@ -1549,6 +1549,11 @@ public class RichTextAreaTest {
         assertEquals(null, getPromptNode());
 
         control.setPrompt(() -> null);
+        control.layout();
+        assertTrue(getPromptNode() == null);
+
+        control.setPrompt(null);
+        control.layout();
         assertTrue(getPromptNode() == null);
     }
 }
