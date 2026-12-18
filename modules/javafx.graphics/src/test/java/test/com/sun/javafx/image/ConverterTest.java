@@ -60,6 +60,7 @@ import javafx.scene.image.WritablePixelFormat;
 import javafx.scene.paint.Color;
 
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -666,6 +667,22 @@ public class ConverterTest {
         assertNotNull(PixelUtils.getConverter(ByteBgr.getter, ByteBgr.setter));
         assertNotNull(PixelUtils.getConverter(IntArgbPre.getter, IntArgbPre.setter));
         assertNotNull(PixelUtils.getConverter(ByteBgraPre.getter, IntArgbPre.setter));
+        assertNotNull(PixelUtils.getI2BConverter(IntArgbPre.getter, ByteArgb.setter));
+    }
+
+    @Test
+    public void testIntArgbPreToByteArgbConverter() {
+        IntBuffer src = IntBuffer.allocate(1);
+        ByteBuffer dst = ByteBuffer.allocate(4);
+
+        src.put(0, 0x80804020);
+
+        IntArgbPre.ToByteArgbConverter().convert(src, 0, 1, dst, 0, 4, 1, 1);
+
+        assertEquals(0x80, dst.get(0) & 0xff);
+        assertEquals(0xff, dst.get(1) & 0xff);
+        assertEquals(0x80, dst.get(2) & 0xff);
+        assertEquals(0x40, dst.get(3) & 0xff);
     }
 
     @Test
@@ -1032,5 +1049,24 @@ public class ConverterTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void testI2IConverterPreservesBufferState() {
+        IntBuffer src = IntBuffer.allocate(4);
+        IntBuffer dst = IntBuffer.allocate(4);
+
+        src.position(1);
+        src.mark();
+        dst.position(1);
+        dst.mark();
+
+        PixelUtils.getI2IConverter(IntArgbPre.getter, IntArgbPre.setter)
+                .convert(src, 0, 4, dst, 0, 4, 4, 1);
+
+        assertEquals(1, src.position());
+        assertDoesNotThrow(src::reset);
+        assertEquals(1, dst.position());
+        assertDoesNotThrow(dst::reset);
     }
 }
