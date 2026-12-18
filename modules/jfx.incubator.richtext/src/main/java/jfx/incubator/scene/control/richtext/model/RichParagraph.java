@@ -69,6 +69,7 @@ public abstract class RichParagraph {
      *
      * @param paragraphGenerator the content generator, cannot be null
      * @return the RichParagraph instance
+     * @throws NullPointerException if the paragraphGenerator is null
      */
     public static RichParagraph of(Supplier<Region> paragraphGenerator) {
         Objects.requireNonNull(paragraphGenerator);

@@ -880,18 +880,25 @@ public final class RichUtils {
             return true;
         case 1:
             RichParagraph p = m.getParagraph(0);
-            switch(p.getSegmentCount()) {
-            case 0:
-                return (p.getParagraphRegion() == null);
-            case 1:
-                StyledSegment seg = p.getSegment(0);
-                switch(seg.getType()) {
+            if (p.getParagraphRegion() != null) {
+                return false;
+            }
+            int sz = p.getSegmentCount();
+            for (int i = 0; i < sz; i++) {
+                StyledSegment seg = p.getSegment(i);
+                switch (seg.getType()) {
                 case TEXT:
                     String s = seg.getText();
-                    return (s == null) || (s.length() == 0);
+                    if (s.length() > 0) {
+                        return false;
+                    }
+                    break;
+                case REGION:
+                case INLINE_NODE:
+                    return false;
                 }
             }
-            return false;
+            return true;
         }
         return false;
     }
