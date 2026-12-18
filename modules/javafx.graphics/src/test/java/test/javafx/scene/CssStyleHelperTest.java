@@ -31,6 +31,7 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import com.sun.javafx.css.StyleManager;
 import com.sun.javafx.tk.Toolkit;
@@ -65,7 +66,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -1405,7 +1405,6 @@ public class CssStyleHelperTest {
      * (like a skin property after the skin was removed), must not be reset anymore.
      */
     @Test
-    @Disabled("JDK-8397428")
     void testRemovedMetadataIsNotResetOnStyleMapChange() {
         scene.getStylesheets().add(toDataURL("""
                 .node { -fx-extra: 10; }
@@ -1426,6 +1425,123 @@ public class CssStyleHelperTest {
         assertEquals(10, node.getExtra());
     }
 
+    /**
+     * A property set by CSS (pseudo class) whose metadata was replaced (like a skin property after a skin change)
+     * must still be reset on a pseudo class change. The initial value of the new metadata is used.
+     */
+    @Test
+    void testReplacedMetadataIsResetOnPseudoClassChange() {
+        scene.getStylesheets().add(toDataURL("""
+                .node:hover { -fx-extra: 10; }
+                """));
+
+        DummyControl node = new DummyControl();
+        node.attachExtraProperty();
+        node.getStyleClass().add("node");
+        root.getChildren().add(node);
+        node.pseudoClassStateChanged(PseudoClass.getPseudoClass("hover"), true);
+        root.applyCss();
+
+        assertEquals(10, node.getExtra());
+
+        node.replaceExtraMetadata();
+        root.applyCss();
+
+        assertEquals(10, node.getExtra());
+
+        node.pseudoClassStateChanged(PseudoClass.getPseudoClass("hover"), false);
+        root.applyCss();
+
+        assertEquals(2, node.getExtra());
+    }
+
+    /**
+     * A property set by CSS (style class) whose metadata was replaced (like a skin property after a skin change)
+     * must still be reset on a style map change. The initial value of the new metadata is used.
+     */
+    @Test
+    void testReplacedMetadataIsResetOnStyleMapChange() {
+        scene.getStylesheets().add(toDataURL("""
+                .node { -fx-extra: 10; }
+                """));
+
+        DummyControl node = new DummyControl();
+        node.attachExtraProperty();
+        node.getStyleClass().add("node");
+        root.getChildren().add(node);
+        root.applyCss();
+
+        assertEquals(10, node.getExtra());
+
+        node.replaceExtraMetadata();
+        node.getStyleClass().remove("node");
+        root.applyCss();
+
+        assertEquals(2, node.getExtra());
+    }
+
+    /**
+     * A property set by CSS (style class) whose metadata was replaced (like a skin property after a skin change)
+     * must stay tracked while still styled. A later style map change must reset it.
+     */
+    @Test
+    void testReplacedMetadataIsTrackedOnStyleMapChange() {
+        scene.getStylesheets().add(toDataURL("""
+                .node { -fx-extra: 10; }
+                .other { -fx-opacity: 0.5; }
+                """));
+
+        DummyControl node = new DummyControl();
+        node.attachExtraProperty();
+        node.getStyleClass().addAll("node", "other");
+        root.getChildren().add(node);
+        root.applyCss();
+
+        assertEquals(10, node.getExtra());
+
+        node.replaceExtraMetadata();
+        node.getStyleClass().remove("other");
+        root.applyCss();
+
+        assertEquals(10, node.getExtra());
+
+        node.getStyleClass().remove("node");
+        root.applyCss();
+
+        assertEquals(2, node.getExtra());
+    }
+
+    /**
+     * A property set by CSS (pseudo class) whose metadata was replaced by an equal metadata of another property
+     * (same class and CSS property name) must not be reset. Only the property of the new metadata is reset.
+     */
+    @Test
+    void testReplacedMetadataByEqualMetadataIsResetOnPseudoClassChange() {
+        scene.getStylesheets().add(toDataURL("""
+                .node:hover { -fx-extra: 10; }
+                """));
+
+        DummyControl node = new DummyControl();
+        node.attachExtraProperty();
+        node.replaceExtraMetadata();
+        node.getStyleClass().add("node");
+        root.getChildren().add(node);
+        node.pseudoClassStateChanged(PseudoClass.getPseudoClass("hover"), true);
+        root.applyCss();
+
+        assertEquals(10, node.getExtra());
+
+        node.replaceWithOtherExtraMetadata();
+        root.applyCss();
+
+        assertEquals(10, node.getOtherExtra());
+
+        node.pseudoClassStateChanged(PseudoClass.getPseudoClass("hover"), false);
+        root.applyCss();
+
+        assertEquals(10, node.getExtra());
+        assertEquals(1, node.getOtherExtra());
+    }
 
     @Test
     void testStyleKeptWhenApplyingCssAfterWindowWasHidden() {
@@ -1504,42 +1620,71 @@ public class CssStyleHelperTest {
                 }
             };
 
+        private static final CssMetaData<DummyControl, Number> REPLACED_EXTRA = new ExtraCssMetaData(2.0, node -> node.extra);
+
+        private static final CssMetaData<DummyControl, Number> OTHER_EXTRA = new ExtraCssMetaData(1.0, node -> node.otherExtra);
+
         private final StyleableDoubleProperty extra = new StyleableDoubleProperty(1.0) {
             @Override public Object getBean() { return DummyControl.this; }
             @Override public String getName() { return "extra"; }
             @Override public CssMetaData<DummyControl, Number> getCssMetaData() { return EXTRA; }
         };
 
-        private boolean extraAttached;
-        private List<CssMetaData<? extends Styleable, ?>> cachedMetaData;
+        private final StyleableDoubleProperty otherExtra = new StyleableDoubleProperty(1.0) {
+            @Override public Object getBean() { return DummyControl.this; }
+            @Override public String getName() { return "otherExtra"; }
+            @Override public CssMetaData<DummyControl, Number> getCssMetaData() { return OTHER_EXTRA; }
+        };
+
+        private final List<CssMetaData<? extends Styleable, ?>> metaData = new ArrayList<>(Pane.getClassCssMetaData());
 
         void attachExtraProperty() {
-            extraAttached = true;
-            cachedMetaData = null;
+            metaData.add(EXTRA);
+        }
+
+        void replaceExtraMetadata() {
+            metaData.set(metaData.indexOf(EXTRA), REPLACED_EXTRA);
+        }
+
+        void replaceWithOtherExtraMetadata() {
+            metaData.set(metaData.indexOf(REPLACED_EXTRA), OTHER_EXTRA);
         }
 
         void detachExtraProperty() {
-            extraAttached = false;
-            cachedMetaData = null;
+            metaData.remove(EXTRA);
         }
 
         double getExtra() {
             return extra.get();
         }
 
-        @Override
-        public List<CssMetaData<? extends Styleable, ?>> getCssMetaData() {
-            if (cachedMetaData == null) {
-                List<CssMetaData<? extends Styleable, ?>> list = new ArrayList<>(Pane.getClassCssMetaData());
+        double getOtherExtra() {
+            return otherExtra.get();
+        }
 
-                if (extraAttached) {
-                    list.add(EXTRA);
-                }
+        private static final class ExtraCssMetaData extends CssMetaData<DummyControl, Number> {
 
-                cachedMetaData = Collections.unmodifiableList(list);
+            private final Function<DummyControl, StyleableDoubleProperty> property;
+
+            ExtraCssMetaData(double initialValue, Function<DummyControl, StyleableDoubleProperty> property) {
+                super("-fx-extra", SizeConverter.getInstance(), initialValue);
+                this.property = property;
             }
 
-            return cachedMetaData;
+            @Override
+            public boolean isSettable(DummyControl node) {
+                return !property.apply(node).isBound();
+            }
+
+            @Override
+            public StyleableProperty<Number> getStyleableProperty(DummyControl node) {
+                return property.apply(node);
+            }
+        }
+
+        @Override
+        public List<CssMetaData<? extends Styleable, ?>> getCssMetaData() {
+            return metaData;
         }
     }
 
