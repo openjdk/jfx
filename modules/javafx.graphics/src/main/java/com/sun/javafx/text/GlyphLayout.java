@@ -150,6 +150,11 @@ public abstract class GlyphLayout {
             if (spans.length > 0) {
                 span = spans[spanIndex];
                 spanEnd = span.getText().length();
+                /* Skip empty spans, they own no characters */
+                while (length > 0 && span.getText().isEmpty() && spanIndex + 1 < spans.length) {
+                    span = spans[++spanIndex];
+                    spanEnd = span.getText().length();
+                }
                 font = (PGFont)span.getFont();
                 if (font == null) {
                     flags |= FLAGS_HAS_EMBEDDED;
@@ -260,6 +265,11 @@ public abstract class GlyphLayout {
                 /* Only true for rich text (spans != null) */
                 span = spans[++spanIndex];
                 spanEnd += span.getText().length();
+                /* Skip empty spans, they own no characters */
+                while (span.getText().isEmpty() && spanIndex + 1 < spans.length) {
+                    span = spans[++spanIndex];
+                    spanEnd += span.getText().length();
+                }
                 font = (PGFont)span.getFont();
                 if (font == null) {
                     flags |= FLAGS_HAS_EMBEDDED;
