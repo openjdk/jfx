@@ -50,12 +50,13 @@ import javafx.geometry.Point2D;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
@@ -92,7 +93,7 @@ import jfx.incubator.scene.control.richtext.skin.RichTextAreaSkin;
 ///       ├─ horizontal ScrollBar
 ///       └─ view port (ClippedPane) .vport
 ///           └─ content (StackPane) .content
-///               ├─ prompt (Node) .prompt
+///               ├─ promptWrapper (BorderPane) .prompt
 ///               ├─ dropTarget (Path) .drop-target
 ///               ├─ caret (Path) .caret
 ///               ├─ cells[]
@@ -138,7 +139,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     private double contentPaddingRight;
     private double leftSide;
     private double rightSide;
-    private Node promptNode;
+    private BorderPane promptWrapper;
     private boolean inReflow;
     private double unwrappedContentWidth;
     private double availableWidth;
@@ -1765,61 +1766,40 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         }
 
         // prompt node
-        if (promptNode == this) {
-            // sentient value: no prompt
-        } else if (promptNode == null) {
-            // check prompt if null, and whether it needs to be created
-            Object v = control.getPrompt();
-            promptNode = createPromptNode(v);
-            if (promptNode != this) {
-                content.getChildren().add(0, promptNode);
-                promptNode.applyCss();
+        Node n = control.getPrompt();
+        if (promptWrapper == null) {
+            if (n != null) {
+                promptWrapper = new BorderPane(n);
+                promptWrapper.getStyleClass().add("prompt");
+                promptWrapper.setManaged(false);
+                promptWrapper.setVisible(false);
+                content.getChildren().add(0, promptWrapper);
+                promptWrapper.applyCss();
+            }
+        } else {
+            if (n == null) {
+                content.getChildren().remove(promptWrapper);
+                promptWrapper = null;
             }
         }
-        if (promptNode != this) {
+        if (promptWrapper != null) {
             if (RichUtils.isEmpty(control)) {
-                // show
-                promptNode.setVisible(true);
-                RichUtils.layoutInArea(promptNode, 0.0, 0.0, content.getWidth(), content.getHeight());
-                updateAccessibleText();
+                if (!promptWrapper.isVisible()) {
+                    // show
+                    promptWrapper.setVisible(true);
+                    updateAccessibleText();
+                }
+                RichUtils.layoutInArea(promptWrapper, 0.0, 0.0, content.getWidth(), content.getHeight());
             } else {
                 // hide
-                if (promptNode != null) {
-                    promptNode.setVisible(false);
+                if (promptWrapper.isVisible()) {
+                    promptWrapper.setVisible(false);
                     updateAccessibleText();
                 }
             }
         }
 
         RichTextAreaHelper.setDocumentArea(control, leftSide + padLeft, padTop, viewPortWidth, vportH);
-    }
-
-    private Node createPromptNode(Object v) {
-        Node n;
-        if (v instanceof String text) {
-            n = new Label(text);
-        } else if (v instanceof Node sn) {
-            n = sn;
-        } else if (v instanceof Supplier<?> sup) {
-            v = sup.get();
-            if (v instanceof Node sn) {
-                n = sn;
-            } else {
-                // only Supplier<Node> is recognized
-                n = null;
-            }
-        } else {
-            n = null;
-        }
-
-        if (n == null) {
-            // sentient value 'this' means no prompt
-            return this;
-        }
-
-        n.getStyleClass().add("prompt");
-        n.setManaged(false);
-        return n;
     }
 
     public Bounds documentArea() {
@@ -1913,16 +1893,21 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     }
 
     public void handlePromptChange() {
-        if (promptNode != null) {
-            content.getChildren().remove(promptNode);
-            promptNode = null;
+        if (promptWrapper != null) {
+            content.getChildren().remove(promptWrapper);
+            promptWrapper = null;
         }
         requestLayout();
     }
 
-    /// Returns the prompt node (for testing only).
-    public Node promptNode() {
-        return (promptNode == this) ? null : promptNode;
+    /// Returns the visible prompt node (for testing).  Returns null if the prompt is not visible.
+    public Node visiblePromptNode() {
+        if (promptWrapper != null) {
+            if (promptWrapper.isVisible()) {
+                return promptWrapper.getCenter();
+            }
+        }
+        return null;
     }
 
     private void updateAccessibleText() {

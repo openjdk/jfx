@@ -80,10 +80,12 @@ import jfx.incubator.scene.control.richtext.RichTextArea;
 import jfx.incubator.scene.control.richtext.RichTextAreaShim;
 import jfx.incubator.scene.control.richtext.SelectionSegment;
 import jfx.incubator.scene.control.richtext.StyleHandlerRegistry;
+import jfx.incubator.scene.control.richtext.SyntaxDecorator;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.ContentChange;
 import jfx.incubator.scene.control.richtext.model.EmbeddedImage;
+import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import jfx.incubator.scene.control.richtext.model.RichTextFormatHandler;
 import jfx.incubator.scene.control.richtext.model.RichTextModel;
 import jfx.incubator.scene.control.richtext.model.SimpleViewOnlyStyledModel;
@@ -1453,46 +1455,28 @@ public class RichTextAreaTest {
         assertEquals(expectedHeight, b.getHeight(), EPSILON, "height");
     }
 
-    private Node getPromptNode() {
+    private Node visiblePromptNode() {
         VFlow f = RichTextAreaShim.vflow(control);
-        return f.promptNode();
+        return f.visiblePromptNode();
     }
 
     private boolean isPromptVisible() {
-        Node p = getPromptNode();
-        return (p != null) && p.isVisible();
+        return (visiblePromptNode() != null);
     }
 
-    @Test
-    public void promptString() {
-        initStage();
-        control.clear();
-        assertEquals(null, getPromptNode());
-
-        control.setPrompt("StringPrompt");
-        control.layout();
-
-        assertTrue(getPromptNode() instanceof Label);
-        assertTrue(((Label)getPromptNode()).isVisible());
-        assertEquals("StringPrompt", ((Label)getPromptNode()).getText());
-
-        control.select(TextPos.ZERO);
-        control.appendText("yo");
-        control.layout();
-
-        assertFalse(isPromptVisible());
-    }
-
+    /// checks that:
+    /// - setPrompt(Node) with an empty model shows that node in the prompt
+    /// - non-empty model clears the prompt
     @Test
     public void promptNode() {
         initStage();
         control.clear();
-        assertEquals(null, getPromptNode());
+        assertEquals(null, visiblePromptNode());
 
         Node n = new HBox();
         control.setPrompt(n);
         control.layout();
-        assertTrue(getPromptNode() == n);
+        assertTrue(visiblePromptNode() == n);
 
         control.select(TextPos.ZERO);
         control.appendText("yo");
@@ -1500,60 +1484,71 @@ public class RichTextAreaTest {
         assertFalse(isPromptVisible());
     }
 
+    /// check that the prompt node is not shown with a model that contains a single paragraph node.
     @Test
-    public void promptObject() {
-        initStage();
-        control.clear();
-        assertEquals(null, control.getPrompt());
-        assertEquals(null, getPromptNode());
-
-        String pattern = "376453-unlikely-pattern-@#%@#$^";
-        Object x = new Object() {
+    public void promptWithParagraphNode() {
+        CodeTextModel m = new CodeTextModel();
+        m.setDecorator(new SyntaxDecorator() {
             @Override
-            public String toString() {
-                return pattern;
+            public RichParagraph createRichParagraph(CodeTextModel model, int index) {
+                return RichParagraph.of(() -> new Label("yo"));
             }
-        };
-        // allowed but ignored
-        control.setPrompt(x);
-        assertNull(getPromptNode());
 
-        control.select(TextPos.ZERO);
-        control.appendText("yo");
-        assertNull(getPromptNode());
-    }
-
-    @Test
-    public void promptSupplierNode() {
-        initStage();
-        control.clear();
-        assertEquals(null, getPromptNode());
-
-        Node n = new HBox();
-        control.setPrompt(() -> n);
+            @Override
+            public void handleChange(CodeTextModel m, TextPos start, TextPos end, int charsTop, int a, int b) {
+            }
+        });
+        control.setModel(m);
+        control.setPromptText("should not see");
         control.layout();
-
-        assertTrue(getPromptNode() == n);
-
-        control.select(TextPos.ZERO);
-        control.appendText("yo");
-        control.layout();
-
         assertFalse(isPromptVisible());
     }
 
+    /// check that the prompt node is not shown with a model that contains a single paragraph with an embedded node.
     @Test
-    public void promptSupplierNull() {
+    public void promptWithEmbeddedNode() {
+        CodeTextModel m = new CodeTextModel();
+        control.setModel(m);
+        SegmentStyledInput in = new SegmentStyledInput(
+            StyledSegment.ofInlineNode(() -> new Label("yo"), null)
+        );
+        control.replaceText(TextPos.ZERO, TextPos.ZERO, in);
+        control.setPromptText("should not see");
+        control.layout();
+        assertFalse(isPromptVisible());
+    }
+
+    /// checks that:
+    /// - setPromptText(text) shows a Label with the right text
+    /// - setPromptText(null) removes the prompt
+    @Test
+    public void setPromptText() {
         initStage();
         control.clear();
-        assertEquals(null, getPromptNode());
+        assertEquals(null, visiblePromptNode());
 
-        control.setPrompt(() -> null);
+        String text = "yo";
+        control.setPromptText(text);
         control.layout();
-        assertTrue(getPromptNode() == null);
+        assertTrue((visiblePromptNode() instanceof Label label) && (text.equals(label.getText())));
 
-        control.setPrompt(null);
+        control.setPromptText(null);
         control.layout();
-        assertTrue(getPromptNode() == null);
+        assertTrue(visiblePromptNode() == null);
+    }
+
+    /// checks that:
+    /// - non-empty model shows no prompt
+    /// - the null model shows the prompt
+    @Test
+    public void promptNullModel() {
+        initStage();
+        control.appendText("mmm pie");
+        control.setPromptText("yo");
+        control.layout();
+        assertNull(visiblePromptNode());
+
+        control.setModel(null);
+        assertNotNull(visiblePromptNode());
     }
 }

@@ -32,7 +32,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Supplier;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -60,6 +59,7 @@ import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Control;
+import javafx.scene.control.Label;
 import javafx.scene.input.DataFormat;
 import javafx.util.Duration;
 import com.sun.jfx.incubator.scene.control.input.InputMapHelper;
@@ -311,7 +311,7 @@ public class RichTextArea extends Control {
     private ReadOnlyBooleanWrapper redoable;
     private ReadOnlyObjectWrapper<Bounds> documentArea;
     private ReadOnlyObjectWrapper<TextPos> dropTarget;
-    private SimpleObjectProperty<Object> prompt;
+    private SimpleObjectProperty<Node> prompt;
     // styleables
     private SimpleStyleableObjectProperty<Duration> caretBlinkPeriod;
     private SimpleStyleableObjectProperty<Insets> contentPadding;
@@ -2652,7 +2652,7 @@ public class RichTextArea extends Control {
                 } else if (RichUtils.isEmpty(this)) {
                     VFlow f = vflow();
                     if (f != null) {
-                        Node n = f.promptNode();
+                        Node n = f.visiblePromptNode();
                         if (n != null) {
                             return n.queryAccessibleAttribute(AccessibleAttribute.TEXT);
                         }
@@ -2708,26 +2708,15 @@ public class RichTextArea extends Control {
     }
 
     /**
-     * The prompt to display in the {@code RichTextArea}.  The prompt becomes visible when the model is
-     * either {@code null} or contains no text segments or embedded {@code Node}s.
-     * <p>
-     * For maximum flexibility, this property accepts an {@code Object} which can be either
-     * <ul>
-     *   <li>a {@code String}
-     *   <li>a {@code Node}
-     *   <li>a {@code Supplier<? extends Node>}
-     * </ul>
-     * A {@code null} value set or supplied removes the prompt.
-     * <p>
-     * If the property is set to a {@code Node} value, or a {@code Supplier} that supplies a {@code Node},
-     * that node will be used.  A {@code String} value will be used directly, all other types will be
-     * ignored and treated as equivalent to a {@code null} prompt.
+     * The prompt node to display in the {@code RichTextArea}.  The prompt becomes visible when the model is
+     * either {@code null} or contains no paragraphs, or contains a single paragraph with no text
+     * and no embedded {@code Node}s.
      *
      * @defaultValue {@code null}
      * @return the property
      * @since 28
      */
-    public final ObjectProperty<Object> promptProperty() {
+    public final ObjectProperty<Node> promptProperty() {
         if (prompt == null) {
             prompt = new SimpleObjectProperty<>(this, "prompt") {
                 @Override
@@ -2739,25 +2728,24 @@ public class RichTextArea extends Control {
         return prompt;
     }
 
-    public final Object getPrompt() {
+    public final Node getPrompt() {
         return prompt == null ? null : prompt.get();
     }
 
-    public final void setPrompt(Object x) {
-        promptProperty().set(x);
+    public final void setPrompt(Node n) {
+        promptProperty().set(n);
     }
 
     /**
-     * Sets the value of the property {@link #prompt}.  The provided {@code Supplier} might be
-     * invoked zero or more times.  Any previously supplied {@code Node} will get discarded.
-     * The skin may set the following properties of the supplied {@code Node}:
-     * {@link Node#getStyleClass()}, {@link Node#visibleProperty()}, and {@link Node#managedProperty()}.
-     * Supplied {@code null} value removes the prompt.
+     * This convenience method sets the {@link #promptProperty} to a {@link Label} initialized with
+     * the given text.
+     * Setting {@code null} text is equivalent to setting the property value to {@code null}.
      *
-     * @param sup the prompt Node supplier
+     * @param text the prompt text
      * @since 28
      */
-    public final void setPrompt(Supplier<? extends Node> sup) {
-        promptProperty().set(sup);
+    public final void setPromptText(String text) {
+        Label v = (text == null) ? null : new Label(text);
+        promptProperty().set(v);
     }
 }
