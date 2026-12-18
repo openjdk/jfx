@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2023, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -95,7 +95,7 @@ public class SelectionHelper {
         }
     }
 
-    private void generateMiddle(boolean topLTR, boolean bottomLTR, double lineSpacing) {
+    private void generateMiddle(boolean topLTR, boolean bottomLTR, double lineSpacing, boolean sameParagraph) {
         if (Double.isNaN(topUp)) {
             return;
         }
@@ -104,7 +104,7 @@ public class SelectionHelper {
         double bd = bottomDn + lineSpacing;
 
         // only if the middle exists
-        if (bottomUp > topDn) {
+        if (!sameParagraph || (bottomUp > topDn)) {
             if (topLTR) {
                 pathBuilder.moveto(topRight, topUp);
                 pathBuilder.lineto(right, topUp);
@@ -188,21 +188,11 @@ public class SelectionHelper {
         if (elements != null) {
             for (PathElement em : elements) {
                 if (em instanceof LineTo p) {
-                    double x = p.getX();
-                    if (isNear(x, px)) {
-                        //p.setX(x - dx);
-                    }
-
                     double y = p.getY();
                     if (isNear(y, py)) {
                         p.setY(y + dy);
                     }
                 } else if (em instanceof MoveTo p) {
-                    double x = p.getX();
-                    if (isNear(x, px)) {
-                        //p.setX(x - dx);
-                    }
-
                     double y = p.getY();
                     if (isNear(y, py)) {
                         p.setY(y + dy);
@@ -212,22 +202,25 @@ public class SelectionHelper {
         }
     }
 
+    /// Generates combined selection shapes.
     public void generate(
         PathElement[] top,
         PathElement[] bottom,
         boolean topLTR,
         boolean bottomLTR,
         double leftPadding,
-        double lineSpacing
+        double lineSpacing,
+        boolean sameParagraph
     ) {
         process(top, this::determineTopYLimits);
         process(top, this::determineTopXLimits);
 
         if (bottom == null) {
             // TODO special handling when outside of visible area
-
-            adjust(top, topLeft, topDn, leftPadding, lineSpacing);
-            pathBuilder.addAll(top);
+            if (top != null) {
+                adjust(top, topLeft, topDn, leftPadding, lineSpacing);
+                pathBuilder.addAll(top);
+            }
         } else {
             process(bottom, this::determineBottomYLimits);
             process(bottom, this::determineBottomXLimits);
@@ -235,12 +228,13 @@ public class SelectionHelper {
             adjust(top, topLeft, topDn, leftPadding, lineSpacing);
             adjust(bottom, bottomLeft, bottomDn, leftPadding, lineSpacing);
 
-//            D.p("top", dump(top), "bottom", dump(btm)); // FIX
-//            D.p(" top: y=" + r(topUp) + ".." + r(topDn) + " x=" + r(topLeft) + ".." + r(topRight));
-//            D.p(" bot: y=" + r(bottomUp) + ".." + r(bottomDn) + " x=" + r(bottomLeft) + ".." + r(bottomRight));
+            // FIX remove later
+//            IO.println("top=" + RichUtils.dump(top) + " bottom=" + RichUtils.dump(bottom));
+//            IO.println(" top: y=" + RichUtils.r(topUp) + ".." + RichUtils.r(topDn) + " x=" + RichUtils.r(topLeft) + ".." + RichUtils.r(topRight));
+//            IO.println(" bot: y=" + RichUtils.r(bottomUp) + ".." + RichUtils.r(bottomDn) + " x=" + RichUtils.r(bottomLeft) + ".." + RichUtils.r(bottomRight));
 
             pathBuilder.addAll(top);
-            generateMiddle(topLTR, bottomLTR, lineSpacing);
+            generateMiddle(topLTR, bottomLTR, lineSpacing, sameParagraph);
             pathBuilder.addAll(bottom);
         }
     }

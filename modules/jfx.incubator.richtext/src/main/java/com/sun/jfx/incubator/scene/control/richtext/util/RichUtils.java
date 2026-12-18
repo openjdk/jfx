@@ -366,7 +366,8 @@ public final class RichUtils {
         return sb.toString();
     }
 
-    private static int r(double x) {
+    /// Rounds the value to the nearest integer.
+    public static int r(double x) {
         return (int)Math.round(x);
     }
 
