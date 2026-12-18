@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -327,6 +327,24 @@ public class TextFieldTreeCellTest {
 
         cell.cancelEdit();
         assertFalse(cell.isEditing());
+        assertNull(cell.getGraphic());
+    }
+
+    @Test
+    public void testEditIsCancelledBeforeItemIsCleared() {
+        TreeView<String> treeView = new TreeView<>(new TreeItem<>("A"));
+        treeView.setEditable(true);
+        TextFieldTreeCell<String> cell = new TextFieldTreeCell<>();
+        cell.updateTreeView(treeView);
+        cell.updateIndex(0);
+
+        cell.startEdit();
+        assertTrue(cell.isEditing());
+
+        cell.updateIndex(-1);
+
+        assertFalse(cell.isEditing());
+        assertNull(cell.getText());
         assertNull(cell.getGraphic());
     }
 }

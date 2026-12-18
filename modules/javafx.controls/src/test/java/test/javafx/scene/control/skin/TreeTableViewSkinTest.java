@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2023, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -25,10 +25,13 @@
 
 package test.javafx.scene.control.skin;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import com.sun.javafx.tk.Toolkit;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.skin.NestedTableColumnHeader;
@@ -209,6 +212,26 @@ class TreeTableViewSkinTest {
 
         // 220, since we have 2 columns to the left with a size of 100 and a dragged this column by 20.
         assertEquals(width * 2 + dragAmount, columnDragHeader.getTranslateX());
+    }
+
+    @Test
+    void testRootListenerIsRemovedOnDispose() {
+        AtomicInteger editCount = new AtomicInteger();
+        TreeTableView<String> treeTableView = new TreeTableView<>(new TreeItem<>("Root")) {
+            @Override
+            public void edit(int row, TreeTableColumn<String, ?> column) {
+                editCount.incrementAndGet();
+                super.edit(row, column);
+            }
+        };
+
+        stageLoader = new StageLoader(treeTableView);
+        treeTableView.setSkin(new TreeTableViewSkin<>(treeTableView));
+
+        editCount.set(0);
+        treeTableView.getRoot().getChildren().add(new TreeItem<>("Child"));
+
+        assertEquals(1, editCount.get());
     }
 
     private static class CustomTreeTableViewSkin<S> extends TreeTableViewSkin<S> {

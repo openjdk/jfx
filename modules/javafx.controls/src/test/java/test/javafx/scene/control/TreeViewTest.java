@@ -4441,4 +4441,22 @@ public class TreeViewTest {
         actualValues = IntStream.range(0, 12).mapToObj(i -> tv.getTreeItem(i).getValue()).toList();
         assertEquals(expectedValues, actualValues);
     }
+
+    @Test
+    public void testExpandedItemCountIsUpdatedWhenReplaceRootCancelsEdit() {
+        treeView.setCellFactory(TextFieldTreeCell.forTreeView());
+        treeView.setEditable(true);
+        treeView.setRoot(new TreeItem<>("Root"));
+        treeView.getRoot().setExpanded(true);
+        treeView.getRoot().getChildren().add(new TreeItem<>("Child"));
+        stageLoader = new StageLoader(treeView);
+
+        AtomicInteger itemCount = new AtomicInteger();
+        treeView.setOnEditCancel(_ -> itemCount.set(treeView.getExpandedItemCount()));
+        treeView.edit(treeView.getRoot().getChildren().getFirst());
+
+        treeView.setRoot(new TreeItem<>("New Root"));
+
+        assertEquals(1, itemCount.get());
+    }
 }
