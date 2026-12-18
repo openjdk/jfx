@@ -25,13 +25,24 @@
 
 package test.javafx.scene.control.skin;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.sun.javafx.PlatformUtil;
+import com.sun.javafx.scene.control.behavior.MnemonicInfo;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
@@ -42,16 +53,23 @@ import javafx.scene.control.skin.LabelSkinBaseShim;
 import javafx.scene.control.skin.LabeledSkinBaseShim;
 import javafx.scene.effect.BlendMode;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.sun.javafx.scene.control.skin.Utils;
 import com.sun.javafx.tk.Toolkit;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import test.com.sun.javafx.scene.control.infrastructure.StageLoader;
 
 /**
@@ -63,6 +81,7 @@ public class LabelSkinTest {
     private Label label;
     private LabelSkinMock skin;
     private Text text;
+    private StageLoader stageLoader;
 
     @BeforeEach
     public void setup() {
@@ -75,6 +94,14 @@ public class LabelSkinTest {
         // It so happens that a brand new LabelSkin on a plain Label
         // will have as its only child the Text node
         text = (Text) SkinBaseShim.getChildren(skin).get(0);
+    }
+
+    @AfterEach
+    public void teardown() {
+        if (stageLoader != null) {
+            stageLoader.dispose();
+            stageLoader = null;
+        }
     }
 
     /****************************************************************************
@@ -2092,6 +2119,216 @@ public class LabelSkinTest {
         assertEquals("foo __bar", LabelSkinBaseShim.getText(label).getText());
     }
 
+    @Test
+    public void testMnemonics_setMnemonicParsing() {
+        stageLoader = new StageLoader(label);
+
+        label.setMnemonicParsing(true);
+        verifyMnemonics();
+
+        label.setMnemonicParsing(false);
+        verifyMnemonics();
+
+        label.setMnemonicParsing(true);
+        verifyMnemonics();
+    }
+
+    @Test
+    public void testMnemonics_setContentDisplay() {
+        stageLoader = new StageLoader(label);
+        label.setMnemonicParsing(true);
+
+        ContentDisplay originalContentDisplay = label.getContentDisplay();
+        verifyMnemonics();
+
+        label.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        verifyMnemonics();
+
+        label.setContentDisplay(ContentDisplay.TEXT_ONLY);
+        verifyMnemonics();
+
+        label.setContentDisplay(originalContentDisplay);
+        verifyMnemonics();
+    }
+
+    @Test
+    public void withGraphic() {
+        Assumptions.assumeFalse(PlatformUtil.isMac());
+        label.setText("_test");
+        label.setMnemonicParsing(true);
+        label.setGraphic(new Label());
+        label.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        stageLoader = new StageLoader(label);
+        assertDoesNotThrow(() -> Toolkit.getToolkit().firePulse());
+    }
+
+    @ParameterizedTest
+    @MethodSource("provide_testMnemonics_parameters")
+    void testMnemonics_with_new_Labeled_and_Scene_each_time(boolean mnemonicParsing, ContentDisplay contentDisplay, String text, Node graphic, Node labelFor) {
+        stageLoader = new StageLoader(label);
+
+        label.setMnemonicParsing(mnemonicParsing);
+        label.setContentDisplay(contentDisplay);
+        label.setText(text);
+        label.setGraphic(graphic);
+        label.setLabelFor(labelFor);
+
+        StackPane root = new StackPane(label);
+        if (labelFor != null) {
+            root.getChildren().add(labelFor);
+        }
+        stageLoader = new StageLoader(root);
+
+        verifyMnemonics();
+    }
+
+    @ParameterizedTest
+    @MethodSource("provide_testMnemonics_with_same_Labeled_and_Scene")
+    void testMnemonics_with_same_Labeled_and_Scene(StackPane root, boolean mnemonicParsing, ContentDisplay contentDisplay, String text, Node graphic, Node labelFor) {
+        stageLoader = new StageLoader(label);
+
+        if (labelFor != null) {
+            if (!root.getChildren().contains(labelFor)) {
+                root.getChildren().add(labelFor);
+            }
+        } else {
+            root.getChildren().removeIf(o -> o != label);
+        }
+
+        label.setMnemonicParsing(mnemonicParsing);
+        label.setContentDisplay(contentDisplay);
+        label.setText(text);
+        label.setGraphic(graphic);
+        label.setLabelFor(labelFor);
+
+        verifyMnemonics();
+    }
+
+    private static Stream<Arguments> provide_testMnemonics_with_same_Labeled_and_Scene() {
+        LabelSkinTest instance = new LabelSkinTest();
+        instance.setup();
+        StackPane root = new StackPane();
+        root.getChildren().add(instance.label);
+        instance.stageLoader = new StageLoader(root);
+
+        return provide_testMnemonics_parameters().map(a -> {
+            List<Object> list = new ArrayList<>();
+            list.add(root);
+            list.addAll(Arrays.asList(a.get()));
+            return Arguments.of(list.toArray());
+        }).onClose(instance::teardown);
+    }
+
+    private static Stream<Arguments> provide_testMnemonics_parameters() {
+        Label graphicNode = new Label() {
+            @Override
+            public String toString() {
+                return "graphic";
+            }
+        };
+        Label labelForNode = new Label() {
+            @Override
+            public String toString() {
+                return "labelFor";
+            }
+        };
+
+        List<Arguments> arguments = new ArrayList<>();
+
+        for (Boolean mnemonicParsing : Arrays.asList(true, false)) {
+            for (ContentDisplay contentDisplay : Arrays.asList(ContentDisplay.LEFT, ContentDisplay.TEXT_ONLY, ContentDisplay.GRAPHIC_ONLY)) {
+                for (String text : Arrays.asList(null, "", "xxx", "foo_bar", "test_(t)")) {
+                    for (Label graphic : Arrays.asList(null, graphicNode)) {
+                        for (Label labelFor : Arrays.asList(null, labelForNode)) {
+                            arguments.add(Arguments.of(Arrays.asList(mnemonicParsing, contentDisplay, text, graphic, labelFor).toArray()));
+                        }
+                    }
+                }
+            }
+        }
+
+        return arguments.stream();
+    }
+
+    private void verifyMnemonics() {
+        Toolkit tk = Toolkit.getToolkit();
+        tk.firePulse();
+
+        Function<String, Boolean> mnemonicRegistrationChecker = character ->
+                label.getScene().getMnemonics()
+                        .getOrDefault(new MnemonicInfo.MnemonicKeyCombination(character), FXCollections.emptyObservableList())
+                        .stream().filter(m -> m.getNode() == (label.getLabelFor() != null ? label.getLabelFor() : label))
+                        .toList().size() == 1;
+
+        Supplier<Boolean> mnemonicNodePresenceChecker = () -> label.getChildrenUnmodifiable().stream().anyMatch(p -> p instanceof Line);
+
+        Function<Boolean, String> mnemonicErrorMessageSupplier = expected ->
+                (expected
+                        ? "Mnemonic registration expected but not found: "
+                        : "No mnemonic expected but was: ")
+                        + label.getScene().getMnemonics();
+
+        // Mac does not support mnemonics
+        boolean expectedMnemonics = PlatformUtil.isMac() ? false : label.isMnemonicParsing();
+        boolean expectedMnemonicsNode = expectedMnemonics && label.getContentDisplay() != ContentDisplay.GRAPHIC_ONLY;
+
+        // --------------------------------------------------------------------
+
+        // no text
+        label.setText(null);
+        tk.firePulse();
+        assertTrue(label.getScene().getMnemonics().values().stream().allMatch(List::isEmpty), mnemonicErrorMessageSupplier.apply(false));
+        assertFalse(mnemonicNodePresenceChecker.get());
+
+        // initial mnemonic
+        label.setText("foo_bar");
+        tk.firePulse();
+        assertEquals(expectedMnemonics, mnemonicRegistrationChecker.apply("b"), mnemonicErrorMessageSupplier.apply(expectedMnemonics));
+        assertEquals(expectedMnemonicsNode, mnemonicNodePresenceChecker.get());
+
+        // mnemonic -> text
+        label.setText("xxx");
+        tk.firePulse();
+        assertFalse(mnemonicRegistrationChecker.apply("b"), mnemonicErrorMessageSupplier.apply(false));
+        assertFalse(mnemonicNodePresenceChecker.get());
+
+        // text -> mnemonic
+        label.setText("foo_bar");
+        tk.firePulse();
+        assertEquals(expectedMnemonics, mnemonicRegistrationChecker.apply("b"), mnemonicErrorMessageSupplier.apply(expectedMnemonics));
+        assertEquals(expectedMnemonicsNode, mnemonicNodePresenceChecker.get());
+
+        // mnemonic -> empty
+        label.setText("");
+        tk.firePulse();
+        assertFalse(mnemonicRegistrationChecker.apply("b"), mnemonicErrorMessageSupplier.apply(false));
+        assertFalse(mnemonicNodePresenceChecker.get());
+
+        // empty -> mnemonic
+        label.setText("foo_bar");
+        tk.firePulse();
+        assertEquals(expectedMnemonics, mnemonicRegistrationChecker.apply("b"), mnemonicErrorMessageSupplier.apply(expectedMnemonics));
+        assertEquals(expectedMnemonicsNode, mnemonicNodePresenceChecker.get());
+
+        // mnemonic -> null
+        label.setText(null);
+        tk.firePulse();
+        assertFalse(mnemonicRegistrationChecker.apply("b"), mnemonicErrorMessageSupplier.apply(false));
+        assertFalse(mnemonicNodePresenceChecker.get());
+
+        // null -> mnemonic
+        label.setText("foo_bar");
+        tk.firePulse();
+        assertEquals(expectedMnemonics, mnemonicRegistrationChecker.apply("b"), mnemonicErrorMessageSupplier.apply(expectedMnemonics));
+        assertEquals(expectedMnemonicsNode, mnemonicNodePresenceChecker.get());
+
+        // extended mnemonic
+        label.setText("test_(t)");
+        tk.firePulse();
+        assertEquals(expectedMnemonics, mnemonicRegistrationChecker.apply("t"), mnemonicErrorMessageSupplier.apply(expectedMnemonics));
+        assertFalse(mnemonicNodePresenceChecker.get());
+    }
+
     /*********************************************************************
      *
      * Tests for bug reports                                             *
@@ -2125,7 +2362,6 @@ public class LabelSkinTest {
         assertEquals(label1.getBaselineOffset(), (label2.getBaselineOffset() - (r.getHeight()-label2Height)/2), 0);
         sl.dispose();
     }
-
 
     /********************************************************************************
      *                                                                              *
