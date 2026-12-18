@@ -56,7 +56,6 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
@@ -1788,7 +1787,6 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                     // show
                     promptWrapper.setVisible(true);
                     updateAccessibleText();
-                    IO.println("show"); // FIX
                 }
                 RichUtils.layoutInArea(promptWrapper, 0.0, 0.0, content.getWidth(), content.getHeight());
             } else {
@@ -1796,7 +1794,6 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                 if (promptWrapper.isVisible()) {
                     promptWrapper.setVisible(false);
                     updateAccessibleText();
-                    IO.println("hide"); // FIX
                 }
             }
         }
