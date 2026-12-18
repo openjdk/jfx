@@ -59,7 +59,19 @@ public abstract non-sealed class PrismLayoutInfo extends LayoutInfo {
         double dx = dx();
         double dy = dy();
         double sp = includeLineSpacing ? lineSpacing() : 0.0;
-        return TextUtils.toRectangle2D(b, dx, dy, sp);
+        TextLine[] lines = layout.getLines();
+        if (lines.length == 0) {
+            return TextUtils.toRectangle2D(b, dx, dy, sp);
+        }
+
+        double minX = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        for (TextLine line : lines) {
+            BaseBounds bounds = line.getBounds();
+            minX = Math.min(minX, bounds.getMinX());
+            maxX = Math.max(maxX, bounds.getMaxX());
+        }
+        return new Rectangle2D(dx + minX, dy, maxX - minX, b.getHeight() + sp);
     }
 
     @Override

@@ -40,7 +40,6 @@ import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.geometry.Bounds;
-import javafx.geometry.NodeOrientation;
 import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
@@ -63,7 +62,6 @@ import javafx.scene.text.Text;
 import javafx.util.Duration;
 import com.sun.javafx.scene.control.behavior.TextAreaBehavior;
 import com.sun.javafx.scene.control.skin.Utils;
-import com.sun.javafx.scene.shape.TextHelper;
 /**
  * Default skin implementation for the {@link TextArea} control.
  *
@@ -265,6 +263,11 @@ public class TextAreaSkin extends TextInputControlSkin<TextArea> {
 
         registerChangeListener(control.selectionProperty(), e -> {
             // TODO Why do we need two calls here?
+            control.requestLayout();
+            contentView.requestLayout();
+        });
+
+        registerChangeListener(control.effectiveNodeOrientationProperty(), e -> {
             control.requestLayout();
             contentView.requestLayout();
         });
@@ -482,15 +485,7 @@ public class TextAreaSkin extends TextInputControlSkin<TextArea> {
 
     private HitInfo hitTest(Point2D p) {
         Text textNode = getTextNode();
-        if (getSkinnable().getEffectiveNodeOrientation() == NodeOrientation.RIGHT_TO_LEFT) {
-            double w = textNode.getWrappingWidth();
-            if (w == 0.0) {
-                w = TextHelper.getVisualWidth(textNode);
-            }
-            double x = w - p.getX();
-            p = new Point2D(x, p.getY());
-        }
-        return textNode.hitTest(p);
+        return textNode.hitTest(textCoordinates(textNode, p));
     }
 
     /** {@inheritDoc} */
@@ -582,7 +577,8 @@ public class TextAreaSkin extends TextInputControlSkin<TextArea> {
         double hitY = (caretBounds.getMinY() + caretBounds.getMaxY()) / 2;
         HitInfo hit = hitTest(new Point2D(hitX, hitY));
         boolean leading = hit.isLeading();
-        Path charShape = new Path(textNode.rangeShape(hit.getCharIndex(), hit.getCharIndex() + 1));
+        int charIndex = hit.getCharIndex();
+        Path charShape = new Path(toSkinShape(textNode, textNode.rangeShape(charIndex, charIndex + 1)));
         if ((moveRight && charShape.getLayoutBounds().getMaxX() > caretBounds.getMaxX()) ||
                 (!moveRight && charShape.getLayoutBounds().getMinX() < caretBounds.getMinX())) {
             leading = !leading;
@@ -740,13 +736,15 @@ public class TextAreaSkin extends TextInputControlSkin<TextArea> {
     /** {@inheritDoc} */
     @Override
     protected PathElement[] getUnderlineShape(int start, int end) {
-        return getTextNode().underlineShape(start, end);
+        Text text = getTextNode();
+        return toSkinShape(text, text.underlineShape(start, end));
     }
 
     /** {@inheritDoc} */
     @Override
     protected PathElement[] getRangeShape(int start, int end) {
-        return getTextNode().rangeShape(start, end);
+        Text text = getTextNode();
+        return toSkinShape(text, text.rangeShape(start, end));
     }
 
     /** {@inheritDoc} */
@@ -894,7 +892,7 @@ public class TextAreaSkin extends TextInputControlSkin<TextArea> {
         }
 
         characterBoundingPath.getElements().clear();
-        characterBoundingPath.getElements().addAll(paragraphNode.rangeShape(index, index + 1));
+        characterBoundingPath.getElements().addAll(toSkinShape(paragraphNode, paragraphNode.rangeShape(index, index + 1)));
         characterBoundingPath.setLayoutX(paragraphNode.getLayoutX());
         characterBoundingPath.setLayoutY(paragraphNode.getLayoutY());
 
@@ -1237,7 +1235,7 @@ public class TextAreaSkin extends TextInputControlSkin<TextArea> {
                 if (selection.getLength() > 0) {
                     updateTextNodeCaretPos(anchorPos);
                     caretPath.getElements().clear();
-                    caretPath.getElements().addAll(paragraphNode.getCaretShape());
+                    caretPath.getElements().addAll(toSkinShape(paragraphNode, paragraphNode.getCaretShape()));
                     caretPath.setLayoutX(paragraphNode.getLayoutX());
                     caretPath.setLayoutY(paragraphNode.getLayoutY());
 
@@ -1257,7 +1255,7 @@ public class TextAreaSkin extends TextInputControlSkin<TextArea> {
                 updateTextNodeCaretPos(caretPos);
 
                 caretPath.getElements().clear();
-                caretPath.getElements().addAll(paragraphNode.getCaretShape());
+                caretPath.getElements().addAll(toSkinShape(paragraphNode, paragraphNode.getCaretShape()));
 
                 caretPath.setLayoutX(paragraphNode.getLayoutX());
 
@@ -1281,7 +1279,7 @@ public class TextAreaSkin extends TextInputControlSkin<TextArea> {
                 Path selectionHighlightPath = new Path();
                 selectionHighlightPath.setManaged(false);
                 selectionHighlightPath.setStroke(null);
-                PathElement[] selectionShape = paragraphNode.getSelectionShape();
+                PathElement[] selectionShape = toSkinShape(paragraphNode, paragraphNode.getSelectionShape());
                 if (selectionShape != null) {
                     selectionHighlightPath.getElements().addAll(selectionShape);
                 }

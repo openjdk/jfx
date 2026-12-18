@@ -61,6 +61,7 @@ import javafx.css.StyleableProperty;
 import javafx.css.converter.BooleanConverter;
 import javafx.css.converter.PaintConverter;
 import javafx.event.EventHandler;
+import javafx.geometry.Bounds;
 import javafx.geometry.NodeOrientation;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
@@ -86,6 +87,7 @@ import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
 import javafx.scene.shape.Shape;
 import javafx.scene.shape.VLineTo;
+import javafx.scene.text.Text;
 import javafx.stage.Window;
 import javafx.util.Duration;
 
@@ -841,6 +843,32 @@ public abstract class TextInputControlSkin<T extends TextInputControl> extends S
 
     boolean isRTL() {
         return (getSkinnable().getEffectiveNodeOrientation() == NodeOrientation.RIGHT_TO_LEFT);
+    }
+
+    private static double textMirrorOffset(Text text) {
+        Bounds bounds = text.getLayoutBounds();
+        return bounds.getMinX() + bounds.getMaxX();
+    }
+
+    final Point2D textCoordinates(Text text, Point2D point) {
+        return isRTL() ? new Point2D(textMirrorOffset(text) - point.getX(), point.getY()) : point;
+    }
+
+    final PathElement[] toSkinShape(Text text, PathElement[] shape) {
+        if (!isRTL() || shape == null || shape.length == 0) {
+            return shape;
+        }
+
+        double mirror = textMirrorOffset(text);
+        PathElement[] mirrored = new PathElement[shape.length];
+        for (int i = 0; i < shape.length; i++) {
+            mirrored[i] = switch (shape[i]) {
+                case MoveTo move -> new MoveTo(mirror - move.getX(), move.getY());
+                case LineTo line -> new LineTo(mirror - line.getX(), line.getY());
+                default -> throw new IllegalArgumentException("Unexpected PathElement: " + shape[i]);
+            };
+        }
+        return mirrored;
     }
 
     private void createInputMethodAttributes(InputMethodHighlight highlight, int start, int end) {
