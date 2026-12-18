@@ -1788,6 +1788,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                     // show
                     promptWrapper.setVisible(true);
                     updateAccessibleText();
+                    IO.println("show"); // FIX
                 }
                 RichUtils.layoutInArea(promptWrapper, 0.0, 0.0, content.getWidth(), content.getHeight());
             } else {
@@ -1795,6 +1796,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
                 if (promptWrapper.isVisible()) {
                     promptWrapper.setVisible(false);
                     updateAccessibleText();
+                    IO.println("hide"); // FIX
                 }
             }
         }
@@ -1894,8 +1896,12 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
     public void handlePromptChange() {
         if (promptWrapper != null) {
+            boolean notify = promptWrapper.isVisible();
             content.getChildren().remove(promptWrapper);
             promptWrapper = null;
+            if (notify) {
+                updateAccessibleText();
+            }
         }
         requestLayout();
     }

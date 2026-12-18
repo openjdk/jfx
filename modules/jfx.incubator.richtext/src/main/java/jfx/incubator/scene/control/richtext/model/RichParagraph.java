@@ -98,11 +98,6 @@ public abstract class RichParagraph {
             public StyledSegment getSegment(int index) {
                 throw new IndexOutOfBoundsException();
             }
-
-            @Override
-            boolean isEmpty() {
-                return false;
-            }
         };
     }
 
@@ -184,18 +179,7 @@ public abstract class RichParagraph {
             public List<Consumer<TextCell>> getHighlights(RichParagraph p) {
                 return p.getHighlights();
             }
-
-            @Override
-            public boolean isEmpty(RichParagraph p) {
-                return p.isEmpty();
-            }
         });
-    }
-
-    // returns true if the paragraph is empty: no text, no Nodes.  This could be a public API.
-    boolean isEmpty() {
-        String s = getPlainText();
-        return (s == null) ? true : (s.length() == 0);
     }
 
     /**
@@ -500,25 +484,6 @@ public abstract class RichParagraph {
                 @Override
                 List<Consumer<TextCell>> getHighlights() {
                     return _highlights;
-                }
-
-                @Override
-                boolean isEmpty() {
-                    if (getSegmentCount() == 0) {
-                        return true;
-                    }
-                    for (StyledSegment seg : _segments) {
-                        String s = seg.getText();
-                        if (s == null) {
-                            // node paragraph
-                            return false;
-                        } else {
-                            if (s.length() > 0) {
-                                return false;
-                            }
-                        }
-                    }
-                    return true;
                 }
             };
         }

@@ -36,7 +36,6 @@ import jfx.incubator.scene.control.richtext.model.RichParagraph;
 public class RichParagraphHelper {
     public interface Accessor {
         public List<Consumer<TextCell>> getHighlights(RichParagraph p);
-        public boolean isEmpty(RichParagraph p);
     }
 
     static {
@@ -54,9 +53,5 @@ public class RichParagraphHelper {
 
     public static List<Consumer<TextCell>> getHighlights(RichParagraph p) {
         return accessor.getHighlights(p);
-    }
-
-    public static boolean isEmpty(RichParagraph p) {
-        return accessor.isEmpty(p);
     }
 }

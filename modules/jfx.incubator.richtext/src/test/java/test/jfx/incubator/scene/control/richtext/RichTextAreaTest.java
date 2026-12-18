@@ -80,7 +80,6 @@ import jfx.incubator.scene.control.richtext.RichTextArea;
 import jfx.incubator.scene.control.richtext.RichTextAreaShim;
 import jfx.incubator.scene.control.richtext.SelectionSegment;
 import jfx.incubator.scene.control.richtext.StyleHandlerRegistry;
-import jfx.incubator.scene.control.richtext.SyntaxDecorator;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.ContentChange;
@@ -1487,19 +1486,25 @@ public class RichTextAreaTest {
     /// check that the prompt node is not shown with a model that contains a single paragraph node.
     @Test
     public void promptWithParagraphNode() {
-        CodeTextModel m = new CodeTextModel();
-        m.setDecorator(new SyntaxDecorator() {
+        RichTextModel m = new RichTextModel() {
             @Override
-            public RichParagraph createRichParagraph(CodeTextModel model, int index) {
-                return RichParagraph.of(() -> new Label("yo"));
+            public int size() {
+                return 1;
             }
 
             @Override
-            public void handleChange(CodeTextModel m, TextPos start, TextPos end, int charsTop, int a, int b) {
+            public RichParagraph getParagraph(int index) {
+                return RichParagraph.of(() -> new Label("yo"));
             }
-        });
+        };
         control.setModel(m);
         control.setPromptText("should not see");
+        control.layout();
+        assertFalse(isPromptVisible());
+
+        SimpleViewOnlyStyledModel m2 = new SimpleViewOnlyStyledModel();
+        m2.addParagraph(() -> new Label("yo"));
+        control.setModel(m2);
         control.layout();
         assertFalse(isPromptVisible());
     }
@@ -1507,13 +1512,24 @@ public class RichTextAreaTest {
     /// check that the prompt node is not shown with a model that contains a single paragraph with an embedded node.
     @Test
     public void promptWithEmbeddedNode() {
-        CodeTextModel m = new CodeTextModel();
+        RichTextModel m = new RichTextModel();
         control.setModel(m);
         SegmentStyledInput in = new SegmentStyledInput(
             StyledSegment.ofInlineNode(() -> new Label("yo"), null)
         );
         control.replaceText(TextPos.ZERO, TextPos.ZERO, in);
         control.setPromptText("should not see");
+        control.layout();
+        assertFalse(isPromptVisible());
+
+        // the smallest possible image: 1x1 GIF with no pixels and no color table
+        byte[] b = {
+            0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x00, (byte)0xff, 0x00, 0x2c, 0x00, 0x00,
+            0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x00, 0x3b
+        };
+        SimpleViewOnlyStyledModel m2 = new SimpleViewOnlyStyledModel();
+        m2.addImage(new ByteArrayInputStream(b));
+        control.setModel(m2);
         control.layout();
         assertFalse(isPromptVisible());
     }

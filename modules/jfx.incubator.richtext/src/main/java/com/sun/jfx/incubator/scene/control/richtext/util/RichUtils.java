@@ -76,6 +76,7 @@ import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import jfx.incubator.scene.control.richtext.model.StyleAttribute;
 import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
+import jfx.incubator.scene.control.richtext.model.StyledSegment;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 
 /**
@@ -879,7 +880,18 @@ public final class RichUtils {
             return true;
         case 1:
             RichParagraph p = m.getParagraph(0);
-            return RichParagraphHelper.isEmpty(p);
+            switch(p.getSegmentCount()) {
+            case 0:
+                return (p.getParagraphRegion() == null);
+            case 1:
+                StyledSegment seg = p.getSegment(0);
+                switch(seg.getType()) {
+                case TEXT:
+                    String s = seg.getText();
+                    return (s == null) || (s.length() == 0);
+                }
+            }
+            return false;
         }
         return false;
     }
