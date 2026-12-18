@@ -28,6 +28,7 @@ package test.jfx.incubator.scene.control.richtext;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,6 +57,7 @@ import javafx.scene.input.InputMethodHighlight;
 import javafx.scene.input.InputMethodTextRun;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Font;
 import javafx.scene.text.TextFlow;
@@ -82,6 +84,7 @@ import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.ContentChange;
 import jfx.incubator.scene.control.richtext.model.EmbeddedImage;
+import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import jfx.incubator.scene.control.richtext.model.RichTextFormatHandler;
 import jfx.incubator.scene.control.richtext.model.RichTextModel;
 import jfx.incubator.scene.control.richtext.model.SimpleViewOnlyStyledModel;
@@ -123,6 +126,13 @@ public class RichTextAreaTest {
             stage = null;
         }
         TUtil.removeUncaughtExceptionHandler();
+    }
+
+    private void initStage() {
+        Scene scene = new Scene(control, 1000, 1000);
+        stage = new Stage();
+        stage.setScene(scene);
+        stage.show();
     }
 
     private String text() {
@@ -1124,10 +1134,7 @@ public class RichTextAreaTest {
 
     @Test
     public void tabStops() {
-        Scene scene = new Scene(control, 1000, 1000);
-        stage = new Stage();
-        stage.setScene(scene);
-        stage.show();
+        initStage();
 
         RichTextModel m = new RichTextModel();
         control.setModel(m);
@@ -1278,7 +1285,7 @@ public class RichTextAreaTest {
         control.setLineEnding(LineEnding.LF);
         assertEquals(null, control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
         control.select(TextPos.ZERO);
-        assertEquals("\n", control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
+        assertEquals(null, control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
         control.appendText("1\n2\n");
         assertEquals("1\n", control.queryAccessibleAttribute(AccessibleAttribute.TEXT));
         control.select(TextPos.ofLeading(1, 0));
@@ -1445,5 +1452,119 @@ public class RichTextAreaTest {
         assertEquals(containerWidth, container.getWidth(), EPSILON, "container width");
         assertEquals(expectedWidth, b.getWidth(), EPSILON, "width");
         assertEquals(expectedHeight, b.getHeight(), EPSILON, "height");
+    }
+
+    private Node visiblePromptNode() {
+        VFlow f = RichTextAreaShim.vflow(control);
+        return f.visiblePromptNode();
+    }
+
+    private boolean isPromptVisible() {
+        return (visiblePromptNode() != null);
+    }
+
+    /// checks that:
+    /// - setPrompt(Node) with an empty model shows that node in the prompt
+    /// - non-empty model clears the prompt
+    @Test
+    public void promptNode() {
+        initStage();
+        control.clear();
+        assertEquals(null, visiblePromptNode());
+
+        Node n = new HBox();
+        control.setPrompt(n);
+        control.layout();
+        assertTrue(visiblePromptNode() == n);
+
+        control.select(TextPos.ZERO);
+        control.appendText("yo");
+        control.layout();
+        assertFalse(isPromptVisible());
+    }
+
+    /// check that the prompt node is not shown with a model that contains a single paragraph node.
+    @Test
+    public void promptWithParagraphNode() {
+        RichTextModel m = new RichTextModel() {
+            @Override
+            public int size() {
+                return 1;
+            }
+
+            @Override
+            public RichParagraph getParagraph(int index) {
+                return RichParagraph.of(() -> new Label("yo"));
+            }
+        };
+        control.setModel(m);
+        control.setPromptText("should not see");
+        control.layout();
+        assertFalse(isPromptVisible());
+
+        SimpleViewOnlyStyledModel m2 = new SimpleViewOnlyStyledModel();
+        m2.addParagraph(() -> new Label("yo"));
+        control.setModel(m2);
+        control.layout();
+        assertFalse(isPromptVisible());
+    }
+
+    /// check that the prompt node is not shown with a model that contains a single paragraph with an embedded node.
+    @Test
+    public void promptWithEmbeddedNode() {
+        RichTextModel m = new RichTextModel();
+        control.setModel(m);
+        SegmentStyledInput in = new SegmentStyledInput(
+            StyledSegment.ofInlineNode(() -> new Label("yo"), null)
+        );
+        control.replaceText(TextPos.ZERO, TextPos.ZERO, in);
+        control.setPromptText("should not see");
+        control.layout();
+        assertFalse(isPromptVisible());
+
+        // the smallest possible image: 1x1 GIF with no pixels and no color table
+        byte[] b = {
+            0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x00, (byte)0xff, 0x00, 0x2c, 0x00, 0x00,
+            0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x00, 0x3b
+        };
+        SimpleViewOnlyStyledModel m2 = new SimpleViewOnlyStyledModel();
+        m2.addImage(new ByteArrayInputStream(b));
+        control.setModel(m2);
+        control.layout();
+        assertFalse(isPromptVisible());
+    }
+
+    /// checks that:
+    /// - setPromptText(text) shows a Label with the right text
+    /// - setPromptText(null) removes the prompt
+    @Test
+    public void setPromptText() {
+        initStage();
+        control.clear();
+        assertEquals(null, visiblePromptNode());
+
+        String text = "yo";
+        control.setPromptText(text);
+        control.layout();
+        assertTrue((visiblePromptNode() instanceof Label label) && (text.equals(label.getText())));
+
+        control.setPromptText(null);
+        control.layout();
+        assertTrue(visiblePromptNode() == null);
+    }
+
+    /// checks that:
+    /// - non-empty model shows no prompt
+    /// - the null model shows the prompt
+    @Test
+    public void promptNullModel() {
+        initStage();
+        control.appendText("mmm pie");
+        control.setPromptText("yo");
+        control.layout();
+        assertNull(visiblePromptNode());
+
+        control.setModel(null);
+        assertNotNull(visiblePromptNode());
     }
 }

@@ -57,7 +57,9 @@ import javafx.geometry.Point2D;
 import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
 import javafx.scene.control.Control;
+import javafx.scene.control.Label;
 import javafx.scene.input.DataFormat;
 import javafx.util.Duration;
 import com.sun.jfx.incubator.scene.control.input.InputMapHelper;
@@ -309,6 +311,7 @@ public class RichTextArea extends Control {
     private ReadOnlyBooleanWrapper redoable;
     private ReadOnlyObjectWrapper<Bounds> documentArea;
     private ReadOnlyObjectWrapper<TextPos> dropTarget;
+    private SimpleObjectProperty<Node> prompt;
     // styleables
     private SimpleStyleableObjectProperty<Duration> caretBlinkPeriod;
     private SimpleStyleableObjectProperty<Insets> contentPadding;
@@ -2646,6 +2649,15 @@ public class RichTextArea extends Control {
                 String accText = getAccessibleText();
                 if (accText != null && !accText.isEmpty()) {
                     return accText;
+                } else if (RichUtils.isEmpty(this)) {
+                    VFlow f = vflow();
+                    if (f != null) {
+                        Node n = f.visiblePromptNode();
+                        if (n != null) {
+                            return n.queryAccessibleAttribute(AccessibleAttribute.TEXT);
+                        }
+                    }
+                    return null;
                 }
                 return accessibilityHelper().getText();
             }
@@ -2693,5 +2705,47 @@ public class RichTextArea extends Control {
             BoundingBox b = new BoundingBox(minX, minY, width, height);
             documentAreaPropertyImpl().set(b);
         }
+    }
+
+    /**
+     * The prompt node to display in the {@code RichTextArea}.  The prompt becomes visible when the model is
+     * either {@code null} or contains no paragraphs, or contains a single paragraph with no text
+     * and no embedded {@code Node}s.
+     *
+     * @defaultValue {@code null}
+     * @return the property
+     * @since 28
+     */
+    public final ObjectProperty<Node> promptProperty() {
+        if (prompt == null) {
+            prompt = new SimpleObjectProperty<>(this, "prompt") {
+                @Override
+                public void invalidated() {
+                    RichTextAreaSkinHelper.handlePromptChange(RichTextArea.this);
+                }
+            };
+        }
+        return prompt;
+    }
+
+    public final Node getPrompt() {
+        return prompt == null ? null : prompt.get();
+    }
+
+    public final void setPrompt(Node n) {
+        promptProperty().set(n);
+    }
+
+    /**
+     * This convenience method sets the {@link #promptProperty} to a {@link Label} initialized with
+     * the given text.
+     * Setting {@code null} text is equivalent to setting the property value to {@code null}.
+     *
+     * @param text the prompt text
+     * @since 28
+     */
+    public final void setPromptText(String text) {
+        Label v = (text == null) ? null : new Label(text);
+        promptProperty().set(v);
     }
 }
