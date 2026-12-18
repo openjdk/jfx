@@ -32,15 +32,26 @@ import com.sun.glass.ui.Screen;
 import com.sun.glass.ui.View;
 import com.sun.glass.ui.Window;
 import com.sun.glass.ui.HeaderButtonOverlay;
+import com.sun.glass.ui.WindowShadow;
 import java.lang.annotation.Native;
 
 class GtkWindow extends Window {
 
+    private final boolean hasAlphaChannel;
+    private WindowShadow shadow;
+    private WindowDecorationTheme shadowTheme;
+    private float shadowScale;
+
     public GtkWindow(Window owner, Screen screen, int styleMask) {
         super(owner, screen, styleMask);
+        hasAlphaChannel = _hasAlphaChannel(super.getRawHandle());
 
         if (isExtendedWindow()) {
             headerButtonHeightProperty().subscribe(this::onPrefHeaderButtonHeightChanged);
+
+            if (hasAlphaChannel) {
+                updateShadow();
+            }
         }
     }
 
@@ -121,6 +132,12 @@ class GtkWindow extends Window {
 
     private native boolean isVisible(long ptr);
 
+    private native boolean _hasAlphaChannel(long ptr);
+
+    private native void _setShadowInsets(long ptr, int top, int right, int bottom, int left);
+
+    private native boolean _hasShadow(long ptr);
+
     @Override
     protected boolean _setVisible(long ptr, boolean visible) {
         setVisibleImpl(ptr, visible);
@@ -130,7 +147,6 @@ class GtkWindow extends Window {
     @Override
     protected boolean _minimize(long ptr, boolean minimize) {
         minimizeImpl(ptr, minimize);
-        notifyStateChanged(WindowEvent.MINIMIZE);
         return minimize;
     }
 
@@ -138,21 +154,7 @@ class GtkWindow extends Window {
     protected boolean _maximize(long ptr, boolean maximize,
                                 boolean wasMaximized) {
         maximizeImpl(ptr, maximize, wasMaximized);
-        notifyStateChanged(WindowEvent.MAXIMIZE);
         return maximize;
-    }
-
-    protected void notifyStateChanged(final int state) {
-        switch (state) {
-            case WindowEvent.MINIMIZE:
-            case WindowEvent.MAXIMIZE:
-            case WindowEvent.RESTORE:
-                notifyResize(state, getWidth(), getHeight());
-                break;
-            default:
-                System.err.println("Unknown window state: " + state);
-                break;
-        }
     }
 
     @Override
@@ -260,6 +262,33 @@ class GtkWindow extends Window {
         overlay.buttonPrefHeightProperty().bind(headerButtonHeightProperty());
         overlay.buttonDarkStyleProperty().bind(headerButtonDarkStyleProperty());
         return overlay;
+    }
+
+    @Override
+    public float getCornerRadius() {
+        return isShadowVisible() ? PlatformThemeObserver.getInstance().getTheme().getCornerRadius() : 0;
+    }
+
+    @Override
+    public WindowShadow getShadow() {
+        return isShadowVisible() ? updateShadow() : null;
+    }
+
+    private boolean isShadowVisible() {
+        return isExtendedWindow() && hasAlphaChannel && !isClosed() && _hasShadow(super.getRawHandle());
+    }
+
+    private WindowShadow updateShadow() {
+        WindowDecorationTheme theme = PlatformThemeObserver.getInstance().getTheme();
+
+        if (shadow == null || shadowTheme != theme || shadowScale != platformScaleX) {
+            shadow = theme.createShadow(platformScaleX);
+            shadowTheme = theme;
+            shadowScale = platformScaleX;
+            _setShadowInsets(super.getRawHandle(), shadow.top(), shadow.right(), shadow.bottom(), shadow.left());
+        }
+
+        return shadow;
     }
 
     @Native private static final int HT_UNSPECIFIED = 0;

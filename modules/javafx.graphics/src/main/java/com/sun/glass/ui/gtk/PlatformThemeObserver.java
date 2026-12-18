@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2025, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -36,6 +36,8 @@ final class PlatformThemeObserver {
 
     private final ReadOnlyStringWrapper stylesheet = new ReadOnlyStringWrapper(this, "stylesheet");
 
+    private WindowDecorationTheme theme;
+
     private PlatformThemeObserver() {
         PlatformImpl.getPlatformPreferences().addListener((MapChangeListener<String, Object>) change -> {
             if (THEME_NAME_KEY.equals(change.getKey())) {
@@ -58,7 +60,12 @@ final class PlatformThemeObserver {
         return stylesheet.getReadOnlyProperty();
     }
 
+    public WindowDecorationTheme getTheme() {
+        return theme;
+    }
+
     private void updateThemeStylesheets() {
-        stylesheet.set(WindowDecorationTheme.findBestTheme().getStylesheet());
+        theme = WindowDecorationTheme.findBestTheme();
+        stylesheet.set(theme.getStylesheet());
     }
 }

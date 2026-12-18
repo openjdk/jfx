@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2011, 2023, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2011, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -162,6 +162,9 @@ static void process_dnd_target_drag_enter(WindowContext *ctx, GdkEventDND *event
     enter_ctx.ctx = event->context;
     enter_ctx.just_entered = TRUE;
     gdk_window_get_origin(ctx->get_gdk_window(), &enter_ctx.dx, &enter_ctx.dy);
+    Rectangle shadow = ctx->get_shadow_extents();
+    enter_ctx.dx += shadow.x;
+    enter_ctx.dy += shadow.y;
     is_dnd_owner = is_in_drag();
 }
 
