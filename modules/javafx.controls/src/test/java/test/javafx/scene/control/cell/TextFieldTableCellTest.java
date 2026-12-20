@@ -25,12 +25,8 @@
 
 package test.javafx.scene.control.cell;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
+import com.sun.javafx.tk.Toolkit;
+import java.util.List;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.scene.control.IndexedCell;
@@ -48,6 +44,12 @@ import org.junit.jupiter.api.Test;
 import test.com.sun.javafx.scene.control.infrastructure.MouseEventFirer;
 import test.com.sun.javafx.scene.control.infrastructure.StageLoader;
 import test.com.sun.javafx.scene.control.infrastructure.VirtualFlowTestUtils;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TextFieldTableCellTest {
 
@@ -383,7 +385,12 @@ public class TextFieldTableCellTest {
         assertNull(cell.getGraphic());
     }
 
-    @Test public void testJDK8119995() {
+    /**
+     * A right-click on the TextField, usually to bring up the ContextMenu should not stop the editing
+     * or interfere in any way with the cell.
+     */
+    @Test
+    public void testRightClickInTextFieldDoesNotStopEditing() {
         String text = "Dummy Text";
 
         TableColumn<String, String> tc = new TableColumn<>();
@@ -398,6 +405,8 @@ public class TextFieldTableCellTest {
 
         tableView.edit(0, tc);
 
+        Toolkit.getToolkit().firePulse();
+
         IndexedCell<String> cell = VirtualFlowTestUtils.getCell(tableView, 0, 0);
 
         assertTrue(cell.isEditing());
@@ -410,9 +419,116 @@ public class TextFieldTableCellTest {
         assertEquals(text, textField.getSelectedText());
 
         MouseEventFirer mouse = new MouseEventFirer(textField);
+
         mouse.fireMousePressed(MouseButton.SECONDARY);
+        assertNotNull(textField.getScene());
         assertEquals(text, textField.getSelectedText());
+
         mouse.fireMouseReleased(MouseButton.SECONDARY);
+        assertNotNull(textField.getScene());
         assertEquals(text, textField.getSelectedText());
+    }
+
+    @Test
+    public void testRemoveRowAboveCancelsEdit() {
+        TableView<String> tableView = showAndEditSecondRow();
+
+        tableView.getItems().removeFirst();
+        Toolkit.getToolkit().firePulse();
+
+        assertEquals(List.of("B", "C", "D"), tableView.getItems());
+    }
+
+    @Test
+    public void testAddRowAboveCancelsEdit() {
+        TableView<String> tableView = showAndEditSecondRow();
+
+        tableView.getItems().addFirst("New");
+        Toolkit.getToolkit().firePulse();
+
+        assertEquals(List.of("New", "A", "B", "C", "D"), tableView.getItems());
+    }
+
+    @Test
+    public void testEditOtherRowWritesIntoEditedItem() {
+        TableView<String> tableView = showAndEditSecondRow();
+
+        tableView.edit(3, tableView.getColumns().getFirst());
+
+        assertEquals(List.of("A", "X", "C", "D"), tableView.getItems());
+    }
+
+    @Test
+    public void testEditNoneWritesIntoEditedItem() {
+        TableView<String> tableView = showAndEditSecondRow();
+
+        tableView.edit(-1, null);
+
+        assertEquals(List.of("A", "X", "C", "D"), tableView.getItems());
+    }
+
+    @Test
+    public void testReusedCellWritesIntoEditedItem() {
+        TableView<String> tableView = showAndEditSecondRow();
+
+        VirtualFlowTestUtils.getCell(tableView, 1, 0).updateIndex(3);
+
+        assertEquals(List.of("A", "X", "C", "D"), tableView.getItems());
+    }
+
+    @Test
+    public void testSetItemsCancelsEdit() {
+        TableView<String> tableView = showAndEditSecondRow();
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(tableView, 1, 0);
+
+        tableView.setItems(FXCollections.observableArrayList("E", "F", "G", "H"));
+
+        assertFalse(cell.isEditing());
+        assertEquals(List.of("E", "F", "G", "H"), tableView.getItems());
+    }
+
+    @Test
+    public void testRemoveRowBelowCommitsEdit() {
+        TableView<String> tableView = showAndEditSecondRow();
+
+        tableView.getItems().remove(3);
+
+        assertEquals(List.of("A", "X", "C"), tableView.getItems());
+    }
+
+    @Test
+    public void testSameIndexKeepsEditorText() {
+        TableView<String> tableView = showAndEditSecondRow();
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(tableView, 1, 0);
+
+        TableColumn<String, String> tc = (TableColumn<String, String>) tableView.getColumns().getFirst();
+        tc.setCellValueFactory(_ -> new ReadOnlyStringWrapper("Other"));
+        cell.updateIndex(1);
+
+        assertTrue(cell.isEditing());
+        assertEquals("X", ((TextField) cell.getGraphic()).getText());
+    }
+
+    /**
+     * Shows the rows A, B, C and D.
+     * Starts editing B and changes the text to X.
+     */
+    private TableView<String> showAndEditSecondRow() {
+        TableColumn<String, String> tc = new TableColumn<>();
+        tc.setCellValueFactory(f -> new ReadOnlyStringWrapper(f.getValue()));
+        tc.setCellFactory(TextFieldTableCell.forTableColumn());
+
+        TableView<String> tableView = new TableView<>(FXCollections.observableArrayList("A", "B", "C", "D"));
+        tc.setOnEditCommit(event -> tableView.getItems().set(event.getTablePosition().getRow(), event.getNewValue()));
+        tableView.getColumns().add(tc);
+        tableView.setEditable(true);
+
+        stageLoader = new StageLoader(tableView);
+
+        tableView.edit(1, tableView.getColumns().getFirst());
+        IndexedCell<String> cell = VirtualFlowTestUtils.getCell(tableView, 1, 0);
+        assertTrue(cell.isEditing());
+        ((TextField) cell.getGraphic()).setText("X");
+        return tableView;
     }
 }
