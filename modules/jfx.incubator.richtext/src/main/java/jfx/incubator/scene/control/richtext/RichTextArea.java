@@ -2653,7 +2653,7 @@ public class RichTextArea extends Control {
                     VFlow f = vflow();
                     if (f != null) {
                         Node n = f.visiblePromptNode();
-                        if (n != null) {
+                        if ((n != null) && n.isVisible()) {
                             return n.queryAccessibleAttribute(AccessibleAttribute.TEXT);
                         }
                     }
