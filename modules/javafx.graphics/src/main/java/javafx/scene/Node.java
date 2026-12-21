@@ -1066,7 +1066,7 @@ public abstract sealed class Node
 
                     final Parent newParent = get();
 
-                    // Update the focus bits before calling reapplyCss(), as the focus bits can affect CSS styling.
+                    // Update the focus bits before calling reapplyCSS(), as the focus bits can affect CSS styling.
                     updateParentsFocusWithin(oldParent, newParent);
 
                     if (newParent != null) {
@@ -9951,7 +9951,7 @@ public abstract sealed class Node
             SceneHelper.getSceneContext(scene).notifyReapplyCSS();
         }
 
-        reapplyCss();
+        recreateStyleHelper();
 
         //
         // One idiom employed by developers is to, during the layout pass,
@@ -9979,7 +9979,7 @@ public abstract sealed class Node
     // There is no check of the CSS state of a child since reapply takes precedence
     // over other CSS states.
     //
-    private void reapplyCss() {
+    private void recreateStyleHelper() {
 
         // Hang on to current styleHelper so we can know whether
         // createStyleHelper returned the same styleHelper
@@ -10017,16 +10017,16 @@ public abstract sealed class Node
                 List<Node> children = ((Parent) this).getChildren();
                 for (int n = 0, nMax = children.size(); n < nMax; n++) {
                     Node child = children.get(n);
-                    child.reapplyCss();
+                    child.recreateStyleHelper();
                 }
             }
 
         } else if (this instanceof SubScene) {
 
-            // SubScene root is a Parent, but reapplyCss is a private method in Node
+            // SubScene root is a Parent, but recreateStyleHelper is a private method in Node
             final Node subSceneRoot = ((SubScene)this).getRoot();
             if (subSceneRoot != null) {
-                subSceneRoot.reapplyCss();
+                subSceneRoot.recreateStyleHelper();
             }
 
         } else if (styleHelper == null) {
@@ -10174,7 +10174,7 @@ public abstract sealed class Node
                 SceneHelper.getSceneContext(scene).notifyReapplyCSS();
             }
 
-            reapplyCss();
+            recreateStyleHelper();
         }
 
         // Clear the flag first in case the flag is set to something
