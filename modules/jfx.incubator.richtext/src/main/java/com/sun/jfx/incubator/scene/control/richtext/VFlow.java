@@ -1074,9 +1074,19 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
         double dy = ((targety < (viewPortHeight / 2.0)) ? c.getMinY() : c.getMaxY()) - targety;
         scrollVerticalPixels(dy);
 
+        // vertical scrollbar might change contentWidth
+        layoutCells(false);
+
         if (!control.isWrapText()) {
-            double targetx = viewPortWidth * hFraction;
-            double x = ((targetx < (viewPortWidth / 2.0)) ? c.getMinX() : c.getMaxX()) - targetx;
+            double x = viewPortWidth * hFraction;
+            double contentWidth = contentWidth();
+            if (x + viewPortWidth > contentWidth) {
+                x = contentWidth - viewPortWidth;
+            }
+            if (x < 0) {
+                x = 0;
+            }
+            x = ((x < (viewPortWidth / 2.0)) ? c.getMinX() : c.getMaxX()) - x;
             scrollHorizontalPixels(x - getOffsetX());
         }
 
