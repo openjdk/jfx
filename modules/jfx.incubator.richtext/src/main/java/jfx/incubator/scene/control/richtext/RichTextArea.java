@@ -2708,7 +2708,6 @@ public class RichTextArea extends Control {
     }
 
     /**
-<<<<<<< HEAD
      * The prompt node to display in the {@code RichTextArea}.  The prompt becomes visible when the model is
      * either {@code null} or contains no paragraphs, or contains a single paragraph with no text
      * and no embedded {@code Node}s.
