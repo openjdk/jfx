@@ -81,7 +81,6 @@ public final class TextUtils {
         // all the runs on the same line have the same y coordinate
         for (GlyphList g : line.getRuns()) {
             Point2D p = g.getLocation();
-            dx += p.x;
             dy += p.y;
             break;
         }
