@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2010, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2010, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -28,7 +28,9 @@ package javafx.scene.control.skin;
 import java.util.ArrayList;
 import java.util.List;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
+import javafx.collections.WeakListChangeListener;
 import javafx.event.EventHandler;
 import javafx.geometry.NodeOrientation;
 import javafx.scene.AccessibleAction;
@@ -63,6 +65,46 @@ public class TableViewSkin<T> extends TableViewSkinBase<T, T, TableView<T>, Tabl
      **************************************************************************/
 
     private final TableViewBehavior<T>  behavior;
+
+    private ObservableList<T> tableItems;
+
+    private final ListChangeListener<T> rowCountListener = c -> {
+        while (c.next()) {
+            if (c.wasReplaced()) {
+                // JDK-8118897: Support for when an item is replaced with itself (but
+                // updated internal values that should be shown visually).
+
+                // The ListViewSkin equivalent code here was updated to use the
+                // flow.setDirtyCell(int) API, but it was left alone here, otherwise
+                // our unit test for JDK-8093027 fails as we do not handle the case
+                // where the TableCell gets updated (only the TableRow does).
+                // Ideally we would use the dirtyCell API:
+                //
+                // for (int i = c.getFrom(); i < c.getTo(); i++) {
+                //     flow.setCellDirty(i);
+                // }
+                itemCount = 0;
+                break;
+            } else if (c.getRemovedSize() == itemCount) {
+                // JDK-8098235: If the user clears out an items list then we
+                // should reset all cells (in particular their contained
+                // items) such that a subsequent addition to the list of
+                // an item which equals the old item (but is rendered
+                // differently) still displays as expected (i.e. with the
+                // updated display, not the old display).
+                itemCount = 0;
+                break;
+            }
+        }
+
+        // fix for JDK-8094887
+        getSkinnable().edit(-1, null);
+
+        markItemCountDirty();
+        getSkinnable().requestLayout();
+    };
+
+    private final WeakListChangeListener<T> weakRowCountListener = new WeakListChangeListener<>(rowCountListener);
 
 
 
@@ -123,6 +165,12 @@ public class TableViewSkin<T> extends TableViewSkinBase<T, T, TableView<T>, Tabl
             flow.setFixedCellSize(getSkinnable().getFixedCellSize());
         });
 
+        updateTableItems();
+        lh.addInvalidationListener(control.itemsProperty(), (o) -> {
+            control.edit(-1, null);
+            updateTableItems();
+        });
+
         updateItemCount();
     }
 
@@ -139,6 +187,11 @@ public class TableViewSkin<T> extends TableViewSkinBase<T, T, TableView<T>, Tabl
     public void dispose() {
         if (behavior != null) {
             behavior.dispose();
+        }
+
+        if (tableItems != null) {
+            tableItems.removeListener(weakRowCountListener);
+            tableItems = null;
         }
 
         super.dispose();
@@ -207,6 +260,21 @@ public class TableViewSkin<T> extends TableViewSkinBase<T, T, TableView<T>, Tabl
      * Private methods                                                         *
      *                                                                         *
      **************************************************************************/
+
+    private void updateTableItems() {
+        if (tableItems != null) {
+            tableItems.removeListener(weakRowCountListener);
+        }
+
+        tableItems = getSkinnable().getItems();
+
+        if (tableItems != null) {
+            tableItems.addListener(weakRowCountListener);
+        }
+
+        markItemCountDirty();
+        getSkinnable().requestLayout();
+    }
 
     /** {@inheritDoc} */
     private TableRow<T> createCell() {

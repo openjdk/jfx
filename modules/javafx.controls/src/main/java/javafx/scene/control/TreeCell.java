@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2011, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2011, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -495,6 +495,10 @@ public class TreeCell<T> extends IndexedCell<T> {
             // will not change to the editing state as a layout of VirtualFlow
             // is immediately invoked, which forces all cells to be updated.
         } else {
+            // The edit must be canceled before the cell is updated with the new item.
+            if (isEditing()) {
+                updateEditing();
+            }
             updateItem(oldIndex);
             updateSelection();
             updateFocus();
@@ -584,32 +588,23 @@ public class TreeCell<T> extends IndexedCell<T> {
 
     private boolean updateEditingIndex = true;
     private void updateEditing() {
-        final int index = getIndex();
-        final TreeView<T> tree = getTreeView();
-        final TreeItem<T> treeItem = getTreeItem();
-        final TreeItem<T> editItem = tree == null ? null : tree.getEditingItem();
-        final boolean editing = isEditing();
+        boolean editing = isEditing();
+        boolean match = matchesEditingCell();
 
-        if (index == -1 || tree == null || treeItem == null) {
-            if (editing) {
-                // JDK-8265210: must cancel edit if index changed to -1 by re-use
-                doCancelEditing();
-            }
-            return;
-        }
-
-        final boolean match = treeItem.equals(editItem);
-
-        // If my tree item is the item being edited and I'm not currently in
-        // the edit mode, then I need to enter the edit mode
         if (match && !editing) {
             startEdit();
-        } else if (! match && editing) {
-            doCancelEditing();
+        } else if (!match && editing) {
+            doCancelEdit();
         }
     }
 
-    private void doCancelEditing() {
+    private boolean matchesEditingCell() {
+        TreeView<T> tree = getTreeView();
+        TreeItem<T> treeItem = tree == null ? null : tree.getTreeItem(getIndex());
+        return treeItem != null && treeItem.equals(tree.getEditingItem());
+    }
+
+    private void doCancelEdit() {
         // If my tree item is not the one being edited then I need to cancel
         // the edit. The tricky thing here is that as part of this call
         // I cannot end up calling tree.edit(null) the way that the standard

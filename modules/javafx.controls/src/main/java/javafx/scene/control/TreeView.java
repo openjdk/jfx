@@ -499,10 +499,11 @@ public class TreeView<T> extends Control {
                 weakOldItem = new WeakReference<>(root);
             }
 
+            expandedItemCountDirty = true;
+
             // Fix for JDK-8094887
             edit(null);
 
-            expandedItemCountDirty = true;
             updateRootExpanded();
         }
     };
