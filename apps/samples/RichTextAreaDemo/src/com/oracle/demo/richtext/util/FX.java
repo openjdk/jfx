@@ -41,6 +41,7 @@ import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.css.PseudoClass;
 import javafx.event.EventHandler;
+import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -60,7 +61,10 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -555,5 +559,20 @@ public class FX {
 
     public static CC cc() {
         return new CC();
+    }
+
+    public static HBox buttonBar(Node... buttons) {
+        HBox hb = new HBox(5);
+        hb.setPadding(new Insets(5, 10, 5, 10));
+        for (Node b: buttons) {
+            if (b == null) {
+                Region spacer = new Region();
+                HBox.setHgrow(spacer, Priority.ALWAYS);
+                hb.getChildren().add(spacer);
+            } else {
+                hb.getChildren().add(b);
+            }
+        }
+        return hb;
     }
 }

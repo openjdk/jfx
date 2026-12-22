@@ -28,12 +28,14 @@
 package com.sun.jfx.incubator.scene.control.richtext;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import javafx.collections.ObservableList;
 import javafx.scene.Node;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.PathElement;
 import jfx.incubator.scene.control.richtext.TextPos;
+import jfx.incubator.scene.control.richtext.model.FoldRange;
 
 /**
  * Manages TextCells in a sliding window, comprised of the visible area and some number of screenfuls
@@ -49,6 +51,7 @@ public class CellArrangement {
     private final int lineCount;
     private final double contentPaddingTop; // snapped
     private final double contentPaddingBottom; // snapped
+    private final HashMap<Integer,Integer> foldMap; // null when no folding
     private final Origin origin;
     private int visibleCount;
     private int bottomCount;
@@ -58,24 +61,14 @@ public class CellArrangement {
     private Node[] left;
     private Node[] right;
 
-    public CellArrangement(VFlow f, double contentPaddingTop, double contentPaddingBottom) {
+    public CellArrangement(VFlow f, double contentPaddingTop, double contentPaddingBottom, boolean foldingEnabled) {
         this.flowWidth = f.getWidth();
         this.flowHeight = f.getViewPortHeight();
         this.origin = f.getOrigin();
         this.lineCount = f.getParagraphCount();
         this.contentPaddingTop = contentPaddingTop;
         this.contentPaddingBottom = contentPaddingBottom;
-    }
-
-    // TODO not called right now, use it to skip reflow when not necessary
-    // (may need to include left and right content padding or a sum thereof */
-    public boolean isValid(VFlow f, double padLeft, double padTop) {
-        return
-            (f.getWidth() == flowWidth) &&
-            (f.getHeight() == flowHeight) &&
-            (f.topCellIndex() == origin.index()) &&
-            (contentPaddingTop == padTop) &&
-            (contentPaddingBottom == contentPaddingBottom);
+        this.foldMap = foldingEnabled ? new HashMap<>() : null;
     }
 
     @Override
@@ -95,7 +88,11 @@ public class CellArrangement {
     }
 
     public void addCell(TextCell cell) {
+        int ix = cells.size();
         cells.add(cell);
+        if (foldMap != null) {
+            foldMap.put(cell.getIndex(), ix);
+        }
     }
 
     public void setUnwrappedWidth(double w) {
@@ -124,7 +121,7 @@ public class CellArrangement {
         int topIx = topIndex();
         int btmIx = bottomIndex();
 
-        int ix = binarySearch(cellY, topIx, btmIx - 1);
+        int ix = find(cellY, topIx, btmIx - 1);
         TextCell cell = getCell(ix);
         if (cell == null) {
             return TextPos.ZERO;
@@ -134,24 +131,40 @@ public class CellArrangement {
 
     /** returns the cell contained in this layout, or null */
     public TextCell getCell(int modelIndex) {
-        int ix = modelIndex - origin.index();
-        if (ix < 0) {
-            if ((ix + topCount()) >= 0) {
-                // cells in the top part come after bottom part, and in reverse order
-                return cells.get(bottomCount - ix - 1);
+        if (foldMap == null) {
+            int ix = modelIndex - origin.index();
+            if (ix < 0) {
+                if ((ix + topCount()) >= 0) {
+                    // cells in the top part come after bottom part, and in reverse order
+                    return cells.get(bottomCount - ix - 1);
+                }
+            } else if (ix < bottomCount) {
+                // cells in the normal (bottom) part
+                return cells.get(ix);
             }
-        } else if (ix < bottomCount) {
-            // cells in the normal (bottom) part
-            return cells.get(ix);
+        } else {
+            Integer ix = foldMap.get(modelIndex);
+            if (ix != null) {
+                return cells.get(ix);
+            }
         }
         return null;
     }
 
     /** returns a visible cell, or null */
     public TextCell getVisibleCell(int modelIndex) {
-        int ix = modelIndex - origin.index();
-        if ((ix >= 0) && (ix < visibleCount)) {
-            return cells.get(ix);
+        if (foldMap == null) {
+            int ix = modelIndex - origin.index();
+            if ((ix >= 0) && (ix < visibleCount)) {
+                return cells.get(ix);
+            }
+        } else {
+            Integer ix = foldMap.get(modelIndex);
+            if (ix != null) {
+                if (ix < visibleCount) {
+                    return cells.get(ix);
+                }
+            }
         }
         return null;
     }
@@ -245,7 +258,29 @@ public class CellArrangement {
      * finds a model index of a cell that contains the given localY.
      * (in vflow frame of reference).
      * Should not be called with localY outside of this layout sliding window.
+     * @param localY the y coordinate in the local frame of reference
+     * @param low the smaller model index
+     * @param high the greater model index, inclusive
      */
+    private int find(double localY, int low, int high) {
+        if (foldMap == null) {
+            return binarySearch(localY, low, high);
+        }
+
+        // do simple linear search when folding is enabled
+        for (int i = low; i <= high; i++) {
+            TextCell cell = getCell(i);
+            if (cell == null) {
+                continue;
+            }
+            int cmp = compare(cell, localY);
+            if (cmp >= 0) {
+                return i;
+            }
+        }
+        return high;
+    }
+
     private int binarySearch(double localY, int low, int high) {
         while (low <= high) {
             int mid = (low + high) >>> 1;
@@ -277,12 +312,35 @@ public class CellArrangement {
 
     /** returns a model index of the first cell in the sliding window top margin */
     public int topIndex() {
-        return origin.index() - topCount();
+        if (foldMap == null) {
+            return origin.index() - topCount();
+        } else {
+            int sz = cells.size();
+            if (sz == 0) {
+                return origin.index();
+            } else if (sz == bottomCount) {
+                return cells.get(0).getIndex();
+            } else {
+                return cells.get(sz - 1).getIndex();
+            }
+        }
     }
 
     /** returns a model index of the last cell in the sliding window bottom margin + 1 */
     public int bottomIndex() {
-        return origin.index() + bottomCount;
+        if (foldMap == null) {
+            return origin.index() + bottomCount;
+        } else {
+            if (bottomCount == 0) {
+                if (visibleCount == 0) {
+                    return origin.index();
+                } else {
+                    return cells.get(visibleCount - 1).getIndex() + 1;
+                }
+            } else {
+                return cells.get(bottomCount - 1).getIndex() + 1;
+            }
+        }
     }
 
     /** returns the new origin after scrolling for delta pixels within the arrangement */
@@ -302,7 +360,7 @@ public class CellArrangement {
             }
         }
 
-        int ix = binarySearch(y, topIx, btmIx - 1);
+        int ix = find(y, topIx, btmIx - 1);
         TextCell cell = getCell(ix);
         double off = y - cell.getY();
 
@@ -345,4 +403,34 @@ public class CellArrangement {
         }
         return cells.get(bottomCount - 1);
     }
+
+    /// Determines whether the selection range intersects the viewport.
+    /// Expects `start <= end`.
+    public boolean intersectsViewport(TextPos start, TextPos end) {
+      int top = origin.index();
+      if (end.index() < top) {
+          // selection is above visible area
+          return false;
+      }
+
+      int last;
+      if (foldMap == null) {
+          last = top + getVisibleCellCount();
+          if (start.index() >= last) {
+              // selection is below visible area
+              return false;
+          }
+      } else {
+          if (visibleCount == 0) {
+              last = top;
+          } else {
+              last = cells.get(visibleCount - 1).getIndex();
+          }
+          if (start.index() > last) {
+              // selection is below visible area
+              return false;
+          }
+      }
+      return true;
+  }
 }
