@@ -72,8 +72,10 @@ import jfx.incubator.scene.control.richtext.CodeArea;
 import jfx.incubator.scene.control.richtext.RichTextArea;
 import jfx.incubator.scene.control.richtext.StyleResolver;
 import jfx.incubator.scene.control.richtext.TextPos;
+import jfx.incubator.scene.control.richtext.model.RichParagraph;
 import jfx.incubator.scene.control.richtext.model.StyleAttribute;
 import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
+import jfx.incubator.scene.control.richtext.model.StyledSegment;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 
 /**
@@ -863,6 +865,41 @@ public final class RichUtils {
         } else {
             System.out.println(x);
         }
+    }
+
+    /// Returns true if the model is `null`, or empty: if it holds zero paragraphs, or the sole paragraph
+    /// is not a `Region` and holds zero segments.
+    public static boolean isEmpty(RichTextArea r) {
+        StyledTextModel m = r.getModel();
+        if (m == null) {
+            return true;
+        }
+        switch (m.size()) {
+        case 0:
+            return true;
+        case 1:
+            RichParagraph p = m.getParagraph(0);
+            if (p.getParagraphRegion() != null) {
+                return false;
+            }
+            int sz = p.getSegmentCount();
+            for (int i = 0; i < sz; i++) {
+                StyledSegment seg = p.getSegment(i);
+                switch (seg.getType()) {
+                case TEXT:
+                    String s = seg.getText();
+                    if (s.length() > 0) {
+                        return false;
+                    }
+                    break;
+                case REGION:
+                case INLINE_NODE:
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     /// Clamps the value within `[0.0 ... 1.0]` range, treating `Double.NaN` as `0.0`.

@@ -67,10 +67,12 @@ public abstract class RichParagraph {
      * For example, a bidirectional binding between an inline control and some property in the model
      * would synchronize the model with all the views that use it.
      *
-     * @param paragraphGenerator the content generator
+     * @param paragraphGenerator the content generator, cannot be null
      * @return the RichParagraph instance
+     * @throws NullPointerException if the paragraphGenerator is null
      */
     public static RichParagraph of(Supplier<Region> paragraphGenerator) {
+        Objects.requireNonNull(paragraphGenerator);
         return new RichParagraph() {
             @Override
             public final Supplier<Region> getParagraphRegion() {

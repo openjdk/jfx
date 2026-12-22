@@ -47,11 +47,13 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.NodeOrientation;
 import javafx.geometry.Point2D;
+import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.LineTo;
@@ -90,6 +92,7 @@ import jfx.incubator.scene.control.richtext.skin.RichTextAreaSkin;
 ///       ├─ horizontal ScrollBar
 ///       └─ view port (ClippedPane) .vport
 ///           └─ content (StackPane) .content
+///               ├─ promptWrapper (BorderPane) .prompt
 ///               ├─ dropTarget (Path) .drop-target
 ///               ├─ caret (Path) .caret
 ///               ├─ cells[]
@@ -135,6 +138,7 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
     private double contentPaddingRight;
     private double leftSide;
     private double rightSide;
+    private BorderPane promptWrapper;
     private boolean inReflow;
     private double unwrappedContentWidth;
     private double availableWidth;
@@ -1801,6 +1805,40 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
             }
         }
 
+        // prompt node
+        Node n = control.getPrompt();
+        if (promptWrapper == null) {
+            if (n != null) {
+                promptWrapper = new BorderPane(n);
+                promptWrapper.getStyleClass().add("prompt");
+                promptWrapper.setManaged(false);
+                promptWrapper.setVisible(false);
+                content.getChildren().add(0, promptWrapper);
+                promptWrapper.applyCss();
+            }
+        } else {
+            if (n == null) {
+                content.getChildren().remove(promptWrapper);
+                promptWrapper = null;
+            }
+        }
+        if (promptWrapper != null) {
+            if (RichUtils.isEmpty(control)) {
+                if (!promptWrapper.isVisible()) {
+                    // show
+                    promptWrapper.setVisible(true);
+                    updateAccessibleText();
+                }
+                RichUtils.layoutInArea(promptWrapper, 0.0, 0.0, content.getWidth(), content.getHeight());
+            } else {
+                // hide
+                if (promptWrapper.isVisible()) {
+                    promptWrapper.setVisible(false);
+                    updateAccessibleText();
+                }
+            }
+        }
+
         RichTextAreaHelper.setDocumentArea(control, leftSide + padLeft, padTop, viewPortWidth, vportH);
     }
 
@@ -1892,5 +1930,31 @@ public class VFlow extends Pane implements StyleResolver, StyledTextModel.Listen
 
     public boolean isWrapText() {
         return control.isWrapText();
+    }
+
+    public void handlePromptChange() {
+        if (promptWrapper != null) {
+            boolean notify = promptWrapper.isVisible();
+            content.getChildren().remove(promptWrapper);
+            promptWrapper = null;
+            if (notify) {
+                updateAccessibleText();
+            }
+        }
+        requestLayout();
+    }
+
+    /// Returns the visible prompt node (for testing).  Returns null if the prompt is not visible.
+    public Node visiblePromptNode() {
+        if (promptWrapper != null) {
+            if (promptWrapper.isVisible()) {
+                return promptWrapper.getCenter();
+            }
+        }
+        return null;
+    }
+
+    private void updateAccessibleText() {
+        control.notifyAccessibleAttributeChanged(AccessibleAttribute.TEXT);
     }
 }
