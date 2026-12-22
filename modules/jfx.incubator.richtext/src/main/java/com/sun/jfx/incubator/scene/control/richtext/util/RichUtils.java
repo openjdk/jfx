@@ -67,7 +67,6 @@ import com.sun.javafx.scene.text.TextFlowHelper;
 import com.sun.javafx.scene.text.TextLayout;
 import com.sun.javafx.scene.text.TextLine;
 import com.sun.javafx.util.ImageUtils;
-import com.sun.jfx.incubator.scene.control.richtext.RichParagraphHelper;
 import com.sun.jfx.incubator.scene.control.richtext.VFlow;
 import jfx.incubator.scene.control.richtext.CodeArea;
 import jfx.incubator.scene.control.richtext.RichTextArea;
@@ -901,6 +900,16 @@ public final class RichUtils {
             return true;
         }
         return false;
+    }
+
+    /// Clamps the value within `[0.0 ... 1.0]` range, treating `Double.NaN` as `0.0`.
+    public static double normalizeFraction(double f) {
+        if (Double.isNaN(f) || (f < 0.0)) {
+            return 0.0;
+        } else if (f > 1.0) {
+            return 1.0;
+        }
+        return f;
     }
 
     public static Font codeAreaFont(StyleResolver r) {
