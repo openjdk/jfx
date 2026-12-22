@@ -162,14 +162,14 @@ public class FoldController implements StyledTextModel.Listener {
 
     @Override
     public void onContentChange(ContentChange ch) {
-        if (!ch.isEdit()) {
-            return;
-        }
-        if (collapsed == null) {
+        if ((collapsed == null) || !ch.isEdit()) {
             return;
         }
 
-        // FIX an edit has likely changed the ranges
+        // FIX an edit might have changed the ranges
+        // tricky scenarios:
+        // - previously existing fold before the viewport is removed
+        // - we have to query the model on each edit, instead of the model telling us the folds have changed (async)
 
         int min = ch.getStart().index();
         int max = ch.getEnd().index();
@@ -180,8 +180,12 @@ public class FoldController implements StyledTextModel.Listener {
                 collapsed.remove(i);
             }
         }
+
+        // need to re-query, and determine whether fold ranges changed
+
         int delta = ch.getLinesAdded() - (ch.getEnd().index() - ch.getStart().index());
         if (delta == 0) {
+            // TODO fold range might have changed regardless...  need to re-query
             return;
         }
         // update affected ranges

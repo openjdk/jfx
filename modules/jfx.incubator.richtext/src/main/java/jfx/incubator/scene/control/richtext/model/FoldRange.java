@@ -38,10 +38,11 @@ import com.sun.jfx.incubator.scene.control.richtext.Params;
 public record FoldRange(int start, int end, String symbol) {
 
     /**
-     * Constructs the fold range with the default symbol {@code }.
+     * Constructs the fold range with the default symbol {@code "…"}.
      *
      * @param start the start paragraph index
      * @param end the end paragraph index, inclusive
+     * @return the new instance
      */
     public static FoldRange of(int start, int end) {
         return new FoldRange(start, end, Params.FOLD_SYMBOL);
