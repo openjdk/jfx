@@ -25,7 +25,6 @@
 
 package com.sun.javafx.tk.quantum;
 
-import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
 import javafx.geometry.Dimension2D;
@@ -35,8 +34,6 @@ import com.sun.glass.ui.Cursor;
 import com.sun.glass.ui.Size;
 import com.sun.javafx.cursor.CursorFrame;
 import com.sun.javafx.cursor.ImageCursorFrame;
-import com.sun.javafx.iio.common.PushbroomScaler;
-import com.sun.javafx.iio.common.ScalerFactory;
 
 final class CursorUtils {
     private CursorUtils() {
@@ -145,53 +142,14 @@ final class CursorUtils {
                               .createCursor(Cursor.CURSOR_DEFAULT);
         }
 
-        ByteBuffer buf;
-        switch (prismImage.getPixelFormat()) {
-            case INT_ARGB_PRE:
-                return createPlatformImageCursor((int) hotspotX, (int) hotspotY,
-                                                 iwidth, iheight,
-                                                 prismImage.getPixelBuffer());
-            case BYTE_RGB:
-            case BYTE_BGRA_PRE:
-            case BYTE_GRAY:
-                buf = (ByteBuffer) prismImage.getPixelBuffer();
-                break;
-            default:
-                throw new IllegalArgumentException(
-                        "QuantumToolkit.createImageCursor: bad image format");
-        }
-
         float xscale = bestWidth / iwidth;
         float yscale = bestHeight / iheight;
 
         int scaledHotSpotX = (int) (hotspotX * xscale);
         int scaledHotSpotY = (int) (hotspotY * yscale);
 
-        PushbroomScaler scaler;
-        scaler = ScalerFactory.createScaler(iwidth, iheight,
-                prismImage.getBytesPerPixelUnit(),
-                (int)bestWidth, (int)bestHeight, true);
-
-        //shrink the image and convert the format to INT_ARGB_PRE
-        byte bytes[] = new byte[buf.limit()];
-
-        //Iterate through each scanline of the image
-        //and pass it one at a time to the scaling object
-        int scanlineStride = prismImage.getScanlineStride();
-        for (int z = 0; z < iheight; z++) {
-            buf.position(z * scanlineStride);
-            buf.get(bytes, 0, scanlineStride);
-            if (scaler != null) {
-                scaler.putSourceScanline(bytes, 0);
-            }
-        }
-
-        buf.rewind();
-
         final com.sun.prism.Image img =
-                prismImage.iconify(scaler.getDestination(),
-                                   (int)bestWidth,
-                                   (int)bestHeight);
+                PixelUtils.createScaledImage(prismImage, (int)bestWidth, (int)bestHeight);
 
         return createPlatformImageCursor(scaledHotSpotX, scaledHotSpotY,
                                          img.getWidth(), img.getHeight(),

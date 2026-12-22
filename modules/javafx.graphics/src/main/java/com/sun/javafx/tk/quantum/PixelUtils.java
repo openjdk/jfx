@@ -34,13 +34,69 @@ import com.sun.glass.ui.Application;
 import com.sun.glass.ui.Pixels;
 import com.sun.javafx.iio.ImageFormatDescription;
 import com.sun.javafx.iio.ImageStorage;
+import com.sun.javafx.iio.common.PushbroomScaler;
+import com.sun.javafx.iio.common.ScalerFactory;
 import com.sun.javafx.image.impl.ByteRgb;
+import com.sun.javafx.image.impl.IntArgbPre;
 import com.sun.prism.Image;
 import com.sun.prism.PixelFormat;
 
-class PixelUtils {
+public class PixelUtils {
 
     private PixelUtils() {
+    }
+
+    public static Image createScaledImage(Image image, int width, int height) {
+        PixelFormat format = image.getPixelFormat();
+
+        if (format != PixelFormat.INT_ARGB_PRE
+                && format != PixelFormat.BYTE_RGB
+                && format != PixelFormat.BYTE_BGRA_PRE
+                && format != PixelFormat.BYTE_GRAY) {
+            throw new IllegalArgumentException("unsupported image format: " + format);
+        }
+
+        int iwidth = image.getWidth();
+        int iheight = image.getHeight();
+        int bands = image.getBytesPerPixelUnit();
+        int stride = image.getScanlineStride();
+        int minX = image.getMinX();
+        int minY = image.getMinY();
+        int rowBytes = iwidth * bands;
+        byte[] bytes = new byte[rowBytes];
+        PushbroomScaler scaler = ScalerFactory.createScaler(iwidth, iheight, bands, width, height, true);
+
+        if (format == PixelFormat.INT_ARGB_PRE) {
+            IntBuffer buf = (IntBuffer) image.getPixelBuffer();
+            int intStride = stride / 4;
+
+            for (int z = 0; z < iheight; z++) {
+                int row = (minY + z) * intStride + minX;
+
+                for (int x = 0; x < iwidth; x++) {
+                    int pixel = buf.get(row + x);
+                    int off = x * 4;
+
+                    bytes[off] = (byte) pixel;
+                    bytes[off + 1] = (byte) (pixel >>> 8);
+                    bytes[off + 2] = (byte) (pixel >>> 16);
+                    bytes[off + 3] = (byte) (pixel >>> 24);
+                }
+
+                scaler.putSourceScanline(bytes, 0);
+            }
+        } else {
+            ByteBuffer buf = (ByteBuffer) image.getPixelBuffer();
+
+            for (int z = 0; z < iheight; z++) {
+                buf.get((minY + z) * stride + minX * bands, bytes, 0, rowBytes);
+                scaler.putSourceScanline(bytes, 0);
+            }
+        }
+
+        PixelFormat iconFormat = format == PixelFormat.INT_ARGB_PRE ? PixelFormat.BYTE_BGRA_PRE : format;
+
+        return image.iconify(scaler.getDestination(), width, height, iconFormat);
     }
 
     private static ImageFormatDescription[] supportedFormats =
@@ -102,21 +158,27 @@ class PixelUtils {
                                       image.getPixelScale());
             return pixels;
         } else if (pixelType == PixelFormat.DataType.INT) {
-            if (ByteOrder.nativeOrder() != ByteOrder.LITTLE_ENDIAN) {
-                final String MSG = "INT_ARGB_PRE only supported for LITTLE_ENDIAN machines";
-                throw new UnsupportedOperationException(MSG);
-            }
-            /*
-             * Glass only returns BYTE_BGRA_PRE and our only INT PixelFormat
-             * is INT_ARGB_PRE == BYTE_BGRA_PRE.  No conversion necessary.
-             */
             IntBuffer ints = (IntBuffer)image.getPixelBuffer();
-            pixels = app.createPixels(image.getWidth(),
-                                      image.getHeight(),
-                                      ints,
-                                      image.getPixelScale(),
-                                      image.getPixelScale());
-            return pixels;
+            int w = image.getWidth();
+            int h = image.getHeight();
+            int scanInts = image.getScanlineStride() / 4;
+            int srcOffset = image.getMinY() * scanInts + image.getMinX();
+
+            if (nativeFormat == Pixels.Format.BYTE_BGRA_PRE && ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN) {
+                return app.createPixels(w, h, ints, image.getPixelScale(), image.getPixelScale());
+            }
+
+            ByteBuffer bytes = ByteBuffer.allocate(w * h * 4);
+
+            if (nativeFormat == Pixels.Format.BYTE_BGRA_PRE) {
+                IntArgbPre.ToByteBgraPreConverter().convert(ints, srcOffset, scanInts, bytes, 0, w * 4, w, h);
+            } else if (nativeFormat == Pixels.Format.BYTE_ARGB) {
+                IntArgbPre.ToByteArgbConverter().convert(ints, srcOffset, scanInts, bytes, 0, w * 4, w, h);
+            } else {
+                throw new IllegalArgumentException("unhandled native format: " + nativeFormat);
+            }
+
+            return app.createPixels(w, h, bytes, image.getPixelScale(), image.getPixelScale());
         } else {
             throw new IllegalArgumentException("unhandled image type: " + pixelType);
         }
@@ -124,20 +186,23 @@ class PixelUtils {
 
     public static Image pixelsToImage(Pixels pix) {
         Buffer pixbuf = pix.getPixels();
-        if (pix.getBytesPerComponent() == 1) {
-            ByteBuffer buf = ByteBuffer.allocateDirect(pixbuf.capacity());
-            buf.put((ByteBuffer)pixbuf);
-            buf.rewind();
-            return (Image.fromByteBgraPreData(buf, pix.getWidth(), pix.getHeight()));
-        } else if (pix.getBytesPerComponent() == 4) {
-            IntBuffer buf = IntBuffer.allocate(pixbuf.capacity());
-            buf.put((IntBuffer)pixbuf);
-            buf.rewind();
-            return (Image.fromIntArgbPreData((IntBuffer)pixbuf,
-                                             pix.getWidth(), pix.getHeight()));
-        } else {
-            throw new IllegalArgumentException("unhandled pixel buffer: " +
-                                               pixbuf.getClass().getName());
+
+        if (pixbuf instanceof ByteBuffer src) {
+            ByteBuffer buf = ByteBuffer.allocateDirect(src.capacity());
+
+            buf.put(0, src, 0, src.capacity());
+
+            return Image.fromByteBgraPreData(buf, pix.getWidth(), pix.getHeight());
         }
+
+        if (pixbuf instanceof IntBuffer src) {
+            IntBuffer buf = IntBuffer.allocate(src.capacity());
+
+            buf.put(0, src, 0, src.capacity());
+
+            return Image.fromIntArgbPreData(buf, pix.getWidth(), pix.getHeight());
+        }
+
+        throw new IllegalArgumentException("unhandled pixel buffer: " + pixbuf.getClass().getName());
     }
 }

@@ -44,6 +44,9 @@ import java.util.Objects;
  * a {@link Buffer java.nio.Buffer} supplied by the application.
  * A {@link WritableImage} can use this {@code PixelBuffer} directly without copying the pixel data.
  * This {@code PixelBuffer} can be shared among multiple {@code WritableImage}s.
+ * The buffer must remain valid while any image using this {@code PixelBuffer}
+ * is in use. In particular, if the buffer is backed by a {@code MemorySegment},
+ * its {@code Arena} must not be closed during that time.
  * Pixel data should be stored either in an {@link IntBuffer} using a {@link PixelFormat} of type
  * {@code INT_ARGB_PRE} or in a {@link ByteBuffer} using a {@link PixelFormat} of type {@code BYTE_BGRA_PRE}.
  * When the {@code Buffer} is updated using the {@link #updateBuffer PixelBuffer.updateBuffer} method,
@@ -202,7 +205,7 @@ public class PixelBuffer<T extends Buffer> {
         }
     }
 
-    private void bufferDirty(Rectangle rect) {
+    void bufferDirty(Rectangle rect) {
         Iterator<WeakReference<WritableImage>> iter = imageRefs.iterator();
         while (iter.hasNext()) {
             final WritableImage image = iter.next().get();

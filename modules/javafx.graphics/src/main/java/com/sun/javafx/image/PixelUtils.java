@@ -348,6 +348,8 @@ public class PixelUtils {
                 return    IntArgbPre.ToByteBgraConverter();
             } else if (dst ==          ByteBgraPre.setter) {
                 return    IntArgbPre.ToByteBgraPreConverter();
+            } else if (dst ==          ByteArgb.setter) {
+                return    IntArgbPre.ToByteArgbConverter();
             }
         }
         if (dst == ByteGray.setter) {
