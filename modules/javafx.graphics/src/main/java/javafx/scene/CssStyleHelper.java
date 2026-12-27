@@ -991,7 +991,7 @@ final class CssStyleHelper {
             }
 
             if (styleables == null) {
-                styleables = new ArrayList<>(styleable.getCssMetaData());
+                styleables = styleable.getCssMetaData();
             }
 
             if (isStyleable(styleables, cssMetaData)) {
