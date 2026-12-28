@@ -300,6 +300,7 @@ public class TableCell<S,T> extends IndexedCell<T> {
 
     // editing location at start of edit - fix for JDK-8187229
     private TablePosition<S, T> editingCellAtStartEdit;
+    private S itemAtStartEdit;
     // test-only
     TablePosition<S, T> getEditingCellAtStartEdit() {
         return editingCellAtStartEdit;
@@ -328,6 +329,7 @@ public class TableCell<S,T> extends IndexedCell<T> {
         if (!isEditing()) return;
 
         editingCellAtStartEdit = new TablePosition<>(table, getIndex(), column);
+        itemAtStartEdit = getItemAtStartEditRow();
         if (column != null) {
             CellEditEvent<S,?> editEvent = new CellEditEvent<>(
                 table,
@@ -353,6 +355,7 @@ public class TableCell<S,T> extends IndexedCell<T> {
         // call cancelEdit(), resulting in both commit and cancel events being
         // fired (as identified in JDK-8124615)
         super.commitEdit(newValue);
+        itemAtStartEdit = null;
 
         final TableView<S> table = getTableView();
         boolean tableShouldRequestFocus = false;
@@ -399,6 +402,7 @@ public class TableCell<S,T> extends IndexedCell<T> {
         if (!isEditing()) return;
 
         super.cancelEdit();
+        itemAtStartEdit = null;
 
         final TableView<S> table = getTableView();
         if (table != null) {
@@ -482,17 +486,26 @@ public class TableCell<S,T> extends IndexedCell<T> {
     @Override void indexChanged(int oldIndex, int newIndex) {
         super.indexChanged(oldIndex, newIndex);
 
-        // Ideally we would just use the following two lines of code, rather
-        // than the updateItem() call beneath, but if we do this we end up with
-        // JDK-8126803 where all the columns are collapsed.
-        // itemDirty = true;
-        // requestLayout();
-        updateItem(oldIndex);
-        updateSelection();
-        updateFocus();
+        if (isEditing() && newIndex == oldIndex) {
+            // no-op
+            // Fix for JDK-8123482 - if we (needlessly) update the index whilst the
+            // cell is being edited it will no longer be in an editing state.
+            // This means that in certain (common) circumstances that it will
+            // appear that a cell is uneditable as, despite being clicked, it
+            // will not change to the editing state as a layout of VirtualFlow
+            // is immediately invoked, which forces all cells to be updated.
+        } else {
+            // The edit must be stopped before the editor is updated with the new item.
+            if (isEditing()) {
+                updateEditing();
+            }
+            updateItem(oldIndex);
+            updateSelection();
+            updateFocus();
 
-        // Fix for JDK-8150525
-        updateEditing();
+            // Fix for JDK-8150525
+            updateEditing();
+        }
     }
 
     private boolean isLastVisibleColumn = false;
@@ -570,29 +583,31 @@ public class TableCell<S,T> extends IndexedCell<T> {
     }
 
     private void updateEditing() {
-        if (getIndex() == -1 || getTableView() == null) {
-            // JDK-8265206: must cancel edit if index changed to -1 by re-use
-            if (isEditing()) {
-                doCancelEdit();
+        TableView<S> tv = getTableView();
+        boolean editing = isEditing();
+        if (getIndex() == -1 || tv == null) {
+            // JDK-8265206: must stop/cancel edit if index changed to -1 by re-use
+            if (editing) {
+                doStopEdit();
             }
             return;
         }
 
-        TablePosition<S,?> editCell = getTableView().getEditingCell();
+        TablePosition<S, ?> editCell = tv.getEditingCell();
         boolean match = match(editCell);
 
-        if (match && ! isEditing()) {
+        if (match && !editing) {
             startEdit();
-        } else if (! match && isEditing()) {
-            doCancelEdit();
+        } else if (!match && editing) {
+            doStopEdit();
         }
     }
 
     /**
-     * Switches an editing cell into not editing without changing control's
-     * editing state.
+     * Stops the edit operation.
+     * If {@link #cancelEdit()} is called as a result, we will not update the editing index.
      */
-    private void doCancelEdit() {
+    private void doStopEdit() {
         // If my index is not the one being edited then I need to cancel
         // the edit. The tricky thing here is that as part of this call
         // I cannot end up calling list.edit(-1) the way that the standard
@@ -600,12 +615,38 @@ public class TableCell<S,T> extends IndexedCell<T> {
         // so that subclasses which override cancelEdit can execute. So,
         // I have to use a kind of hacky flag workaround.
         try {
-            // try-finally to make certain that the flag is reliably reset to true
             updateEditingIndex = false;
-            cancelEdit();
+            if (isEditingItemInPlace()) {
+                stopEdit();
+            } else {
+                // The rows changed during the edit, so the edited item is not in this row anymore.
+                cancelEdit();
+            }
         } finally {
             updateEditingIndex = true;
         }
+    }
+
+    private S getItemAtStartEditRow() {
+        TableView<S> table = getTableView();
+        if (table == null || editingCellAtStartEdit == null) {
+            return null;
+        }
+
+        List<S> items = table.getItems();
+        if (items == null) {
+            return null;
+        }
+
+        int row = editingCellAtStartEdit.getRow();
+        if (row >= 0 && row < items.size()) {
+            return items.get(row);
+        }
+        return null;
+    }
+
+    private boolean isEditingItemInPlace() {
+        return getItemAtStartEditRow() == itemAtStartEdit;
     }
 
     private boolean updateEditingIndex = true;
