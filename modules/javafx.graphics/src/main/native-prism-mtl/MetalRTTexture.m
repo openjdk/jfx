@@ -64,6 +64,13 @@
             id<MTLDevice> device = [context getDevice];
 
             texture = [device newTextureWithDescriptor:texDescriptor];
+            // reset the texture with 0s
+            void* zeros = calloc(width * height, 4);
+            [texture replaceRegion:MTLRegionMake2D(0, 0, width, height)
+                      mipmapLevel:0
+                        withBytes:zeros
+                      bytesPerRow:width * 4];
+            free(zeros);
 
             if (isMSAA) {
                 MTLTextureDescriptor *msaaTexDescriptor = [MTLTextureDescriptor new];
@@ -131,16 +138,6 @@
             }
         }
     }
-}
-
-- (void) initRTT:(int*)arr
-{
-    id<MTLTexture> tex = [self getTexture];
-    MTLRegion region = {{0, 0, 0}, {tex.width, tex.height, 1}};
-    [tex replaceRegion:region
-           mipmapLevel:0
-             withBytes:arr
-           bytesPerRow:tex.width * 4];
 }
 
 - (void) readPixels:(int*)pDst
@@ -275,24 +272,6 @@ JNIEXPORT jlong JNICALL Java_com_sun_prism_mtl_MTLRTTexture_nCreateRT2
                                                ofPhysicalHeight:ph
                                                          mtlTex:pTex];
     return ptr_to_jlong(rtt);
-}
-
-/*
- * Class:     com_sun_prism_mtl_MTLRTTexture
- * Method:    nInitRTT
- * Signature: (J[I)V
- */
-// This method initializes underlying native MTLTexture with passed in pixData
-// This texure replaceRegion is executed on CPU
-JNIEXPORT void JNICALL Java_com_sun_prism_mtl_MTLRTTexture_nInitRTT
-    (JNIEnv *env, jclass class, jlong jTexPtr, jintArray pixData)
-{
-    MetalRTTexture* rtt = (MetalRTTexture*) jlong_to_ptr(jTexPtr);
-    int* arr = (*env)->GetIntArrayElements(env, pixData, NULL);
-
-    [rtt initRTT:arr];
-
-    (*env)->ReleaseIntArrayElements(env, pixData, arr, 0);
 }
 
 /*

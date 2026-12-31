@@ -61,8 +61,6 @@
                  ofPhysicalHeight:(NSUInteger)ph
                            mtlTex:(long)pTex;
 
-- (void) initRTT:(int*)arr;
-
 - (void) readPixels:(int*)pDst;
 - (void) readPixelsFromRTT:(int*)pDst;
 - (BOOL) doReadPixels:(void*)pixels

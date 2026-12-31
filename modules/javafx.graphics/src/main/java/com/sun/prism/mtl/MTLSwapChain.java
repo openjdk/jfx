@@ -40,6 +40,7 @@ public class MTLSwapChain implements MTLRenderTarget, Presentable, GraphicsResou
     private MTLRTTexture stableBackbuffer;
     private final float pixelScaleFactorX;
     private final float pixelScaleFactorY;
+    private long nativeFrameBuffer;
     private boolean needsResize;
     private int w, h;
 
@@ -64,6 +65,10 @@ public class MTLSwapChain implements MTLRenderTarget, Presentable, GraphicsResou
 
         // the stableBackbuffer will be used as the render target
         if (stableBackbuffer != null && !needsResize) {
+            // The texture might have changed by Glass, before the state is informed.
+            if (nativeFrameBuffer != state.getNativeFrameBuffer()) {
+                return true;
+            }
             stableBackbuffer.lock();
             if (stableBackbuffer.isSurfaceLost()) {
                 stableBackbuffer = null;
@@ -140,9 +145,9 @@ public class MTLSwapChain implements MTLRenderTarget, Presentable, GraphicsResou
             w = pState.getRenderWidth();
             h = pState.getRenderHeight();
 
-            long pTex = pState.getNativeFrameBuffer();
+            nativeFrameBuffer = pState.getNativeFrameBuffer();
 
-            stableBackbuffer = MTLRTTexture.create(getContext(), pTex, w, h, 0);
+            stableBackbuffer = MTLRTTexture.create(getContext(), nativeFrameBuffer, w, h, 0);
             if (PrismSettings.dirtyOptsEnabled) {
                 stableBackbuffer.contentsUseful();
             }
