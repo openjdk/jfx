@@ -67,8 +67,17 @@
         texDescriptor.storageMode = MTLStorageModeManaged;
         texDescriptor.usage = MTLTextureUsageRenderTarget;
 
+        id<MTLTexture> texture = [device newTextureWithDescriptor:texDescriptor];
+        // reset the texture with 0s
+        void* zeros = calloc(width * height, 4);
+        [texture replaceRegion:MTLRegionMake2D(0, 0, width, height)
+                  mipmapLevel:0
+                    withBytes:zeros
+                  bytesPerRow:width * 4];
+        free(zeros);
+
         [lock lock];
-        self->_texture = [device newTextureWithDescriptor:texDescriptor];
+        self->_texture = texture;
         [lock unlock];
     }
 

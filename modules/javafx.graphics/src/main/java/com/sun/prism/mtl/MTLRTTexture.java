@@ -41,8 +41,6 @@ import java.nio.IntBuffer;
 
 class MTLRTTexture extends MTLTexture<MTLTextureData>
                        implements RTTexture, ReadbackRenderTarget {
-    private final int  rttWidth;
-    private final int  rttHeight;
     private final long nTexPtr;
 
     private boolean opaque;
@@ -60,16 +58,9 @@ class MTLRTTexture extends MTLTexture<MTLTextureData>
                 contentX, contentY,
                 contentWidth, contentHeight,
                 maxContentWidth, maxContentHeight, false);
-        rttWidth  = contentWidth;
-        rttHeight = contentHeight;
-        int[] pixels = new int[rttWidth * rttHeight];
         nTexPtr = resource.getResource().getResource();
         opaque  = false;
         MSAA    = msaa;
-
-        // pixels array contains all 0s by default
-        // Initialize native texture to clear color (0,0,0,0) using pixels
-        nInitRTT(nTexPtr, pixels);
     }
 
     static MTLRTTexture create(MTLContext context,
@@ -91,6 +82,8 @@ class MTLRTTexture extends MTLTexture<MTLTextureData>
     }
 
     static MTLRTTexture create(MTLContext context, long pTex, int width, int height, long size) {
+        // Only Wrap the Texture which is owned by glass.
+        // it might already be attached to a render-pass.
         long nPtr = nCreateRT2(context.getContextHandle(), pTex, width, height);
 
         MTLTextureData textData = new MTLFBOTextureData(context, nPtr, size);
@@ -193,7 +186,6 @@ class MTLRTTexture extends MTLTexture<MTLTextureData>
     private static native void nReadPixels(long nativeHandle, int[] pixBuffer);
     private static native void nReadPixelsFromRTT(long nativeHandle, IntBuffer pixBuffer);
     private static native long nGetPixelDataPtr(long nativeHandle);
-    private static native void nInitRTT(long pTex, int[] pix);
     private static native boolean nReadPixelsByte(long nativeHandle,
                                                     Buffer pixels, byte[] arr, int length,
                                                     int contentWidth, int contentHeight);
