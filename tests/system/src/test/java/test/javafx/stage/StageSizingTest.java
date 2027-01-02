@@ -24,6 +24,10 @@
  */
 package test.javafx.stage;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.scene.Scene;
@@ -32,14 +36,20 @@ import javafx.scene.layout.Background;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import com.sun.glass.ui.Window;
+import com.sun.javafx.PlatformUtil;
+import test.util.Util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static test.util.Util.GEOMETRY_DELAY;
 import static test.util.Util.PARAMETERIZED_TEST_DISPLAY;
 import static test.util.Util.runAndWait;
@@ -54,6 +64,9 @@ class StageSizingTest extends StageTestBase {
     private static final int MIN_HEIGHT = 500;
     private static final int NEW_WIDTH = 450;
     private static final int NEW_HEIGHT = 450;
+    private static final int FIRST_WIDTH = 350;
+    private static final double X = 100;
+    private static final double Y = 100;
 
     protected Label createLabel(String prefix, ReadOnlyDoubleProperty property) {
         Label label = new Label();
@@ -517,5 +530,161 @@ class StageSizingTest extends StageTestBase {
                 "Programatically resizing an unresizable window should be allowed");
         assertEquals(NEW_HEIGHT, getStage().getHeight(), SIZING_DELTA,
                 "Programatically resizing an unresizable window should be allowed");
+    }
+
+    // ---- Linux only: the window manager answers geometry requests asynchronously ----
+
+    private void showStage(StageStyle stageStyle) {
+        setupStageWithStyle(stageStyle, s -> {
+            ((Region) s.getScene().getRoot()).setPrefSize(WIDTH, HEIGHT);
+            s.setX(X);
+            s.setY(Y);
+        });
+        sleep(GEOMETRY_DELAY);
+    }
+
+    // Sends a new content width to the native window right away
+    private void resizeNow(int width) {
+        ((Region) getScene().getRoot()).setPrefSize(width, HEIGHT);
+        getStage().sizeToScene();
+    }
+
+    // Only the test stage is showing
+    private static Window getGlassWindow() {
+        return Window.getWindows().getFirst();
+    }
+
+    private Stage showModal() {
+        Stage[] modal = new Stage[1];
+        runAndWait(() -> {
+            modal[0] = new Stage();
+            modal[0].initOwner(getStage());
+            modal[0].initModality(Modality.WINDOW_MODAL);
+            modal[0].setScene(new Scene(new StackPane(), 100, 100));
+            modal[0].show();
+        });
+        sleep(GEOMETRY_DELAY);
+        return modal[0];
+    }
+
+    private static void runSteps(Runnable... steps) {
+        CountDownLatch done = new CountDownLatch(1);
+        Platform.runLater(() -> runStep(steps, 0, done));
+        Util.waitForLatch(done, 10, "Timeout waiting for the steps to run");
+    }
+
+    private static void runStep(Runnable[] steps, int index, CountDownLatch done) {
+        steps[index].run();
+        if (index + 1 < steps.length) {
+            Platform.runLater(() -> runStep(steps, index + 1, done));
+        } else {
+            done.countDown();
+        }
+    }
+
+    @ParameterizedTest(name = PARAMETERIZED_TEST_DISPLAY)
+    @EnumSource(names = {"DECORATED", "UNDECORATED", "EXTENDED", "TRANSPARENT", "UTILITY"})
+    void staleResizeDoesNotUndoNewerResize(StageStyle stageStyle) {
+        assumeTrue(PlatformUtil.isLinux());
+        showStage(stageStyle);
+
+        runSteps(
+            () -> resizeNow(FIRST_WIDTH),
+            () -> {
+                sleep(GEOMETRY_DELAY);
+                resizeNow(NEW_WIDTH);
+            },
+            () -> {
+                // Only requests the height, centerOnScreen() sends it right away
+                getStage().setHeight(NEW_HEIGHT);
+                getStage().centerOnScreen();
+            }
+        );
+        sleep(GEOMETRY_DELAY);
+
+        assertEquals(NEW_WIDTH, getScene().getWidth(), SIZING_DELTA, "Scene width should match the last requested width");
+        assertEquals(NEW_HEIGHT, getStage().getHeight(), SIZING_DELTA, "Stage height should match the requested height");
+    }
+
+    @ParameterizedTest(name = PARAMETERIZED_TEST_DISPLAY)
+    @EnumSource(names = {"DECORATED", "UNDECORATED", "EXTENDED", "TRANSPARENT", "UTILITY"})
+    void resizeWhileBlockedByModal(StageStyle stageStyle) {
+        assumeTrue(PlatformUtil.isLinux());
+        showStage(stageStyle);
+
+        Stage modal = showModal();
+        try {
+            runAndWait(() -> getStage().setWidth(NEW_WIDTH));
+            sleep(GEOMETRY_DELAY);
+
+            // The scene size is only updated when the native window is resized
+            assertEquals(NEW_WIDTH, getScene().getWidth(), SIZING_DELTA,
+                    "Programmatically resizing a window blocked by a modal should be allowed");
+        } finally {
+            runAndWait(modal::hide);
+        }
+    }
+
+    @ParameterizedTest(name = PARAMETERIZED_TEST_DISPLAY)
+    @EnumSource(names = {"DECORATED", "UNDECORATED", "EXTENDED", "TRANSPARENT", "UTILITY"})
+    void sizeIsTrackedAfterResizeWhileBlockedByModal(StageStyle stageStyle) {
+        assumeTrue(PlatformUtil.isLinux());
+        showStage(stageStyle);
+
+        Stage modal = showModal();
+        try {
+            runAndWait(() -> getStage().setWidth(FIRST_WIDTH));
+            sleep(GEOMETRY_DELAY);
+        } finally {
+            runAndWait(modal::hide);
+        }
+        sleep(GEOMETRY_DELAY);
+
+        // Grow the window without a resize request. Stage.setMinWidth() would also set the width.
+        runAndWait(() -> getGlassWindow().setMinimumSize(NEW_WIDTH, 0));
+        sleep(GEOMETRY_DELAY);
+        assertEquals(NEW_WIDTH, getStage().getWidth(), SIZING_DELTA, "Stage should grow to the minimum width");
+
+        runAndWait(() -> getGlassWindow().setMinimumSize(0, 0));
+        sleep(GEOMETRY_DELAY);
+        runAndWait(() -> getStage().setHeight(NEW_HEIGHT));
+        sleep(GEOMETRY_DELAY);
+
+        assertEquals(NEW_WIDTH, getStage().getWidth(), SIZING_DELTA, "Stage width should not change with the height");
+        assertEquals(NEW_HEIGHT, getStage().getHeight(), SIZING_DELTA, "Stage height should match the requested height");
+    }
+
+    @ParameterizedTest(name = PARAMETERIZED_TEST_DISPLAY)
+    @EnumSource(names = {"DECORATED", "UNDECORATED", "EXTENDED", "TRANSPARENT", "UTILITY"})
+    void widthOnlyWithoutScene(StageStyle stageStyle) {
+        assumeTrue(PlatformUtil.isLinux());
+        setupStageWithStyle(stageStyle, s -> {
+            s.setScene(null);
+            s.setWidth(NEW_WIDTH);
+        });
+        sleep(GEOMETRY_DELAY);
+
+        assertEquals(NEW_WIDTH, getStage().getWidth(), SIZING_DELTA, "Stage width should match the requested width");
+    }
+
+    @ParameterizedTest(name = PARAMETERIZED_TEST_DISPLAY)
+    @EnumSource(names = {"DECORATED", "UTILITY"})
+    void sizeIncludesDecorationBeforeMapping(StageStyle stageStyle) {
+        assumeTrue(PlatformUtil.isLinux());
+        // The decoration size is only known after the first window of the style is shown
+        showStage(stageStyle);
+        cleanup();
+
+        List<Number> heights = new ArrayList<>();
+        setupStageWithStyle(stageStyle, s -> {
+            s.setWidth(NEW_WIDTH);
+            s.setHeight(NEW_HEIGHT);
+            s.heightProperty().addListener((obs, old, height) -> heights.add(height));
+        });
+        sleep(GEOMETRY_DELAY);
+
+        assertEquals(NEW_HEIGHT, getStage().getHeight(), SIZING_DELTA,
+                "Stage height should match the requested height");
+        assertTrue(heights.isEmpty(), "Stage height should not change while showing: " + heights);
     }
 }

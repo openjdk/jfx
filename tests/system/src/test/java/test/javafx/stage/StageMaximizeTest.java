@@ -24,17 +24,30 @@
  */
 package test.javafx.stage;
 
+import javafx.geometry.Point2D;
+import javafx.scene.Scene;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HeaderBar;
+import javafx.scene.layout.Region;
+import javafx.scene.robot.Robot;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import com.sun.javafx.PlatformUtil;
 import test.util.Util;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static test.util.Util.PARAMETERIZED_TEST_DISPLAY;
 import static test.util.Util.STATE_DELAY;
 
@@ -43,6 +56,7 @@ class StageMaximizeTest extends StageTestBase {
     private static final int HEIGHT = 300;
     private static final int POS_X = 100;
     private static final int POS_Y = 150;
+    private static final int NEW_WIDTH = 450;
 
     private static final Consumer<Stage> TEST_SETTINGS = s -> {
         s.setWidth(WIDTH);
@@ -111,6 +125,24 @@ class StageMaximizeTest extends StageTestBase {
         setMaximized(true);
         setMaximized(false);
         assertSizePosition();
+    }
+
+    @ParameterizedTest(name = PARAMETERIZED_TEST_DISPLAY)
+    @EnumSource(names = {"DECORATED", "UNDECORATED", "EXTENDED"})
+    void resizeRightAfterUnmaximize(StageStyle stageStyle) {
+        assumeTrue(PlatformUtil.isLinux());
+        setupStageWithStyle(stageStyle, TEST_SETTINGS);
+        setMaximized(true);
+
+        Util.runAndWait(() -> {
+            getStage().setMaximized(false);
+            ((Region) getScene().getRoot()).setPrefSize(NEW_WIDTH, HEIGHT);
+            getStage().sizeToScene();
+        });
+        Util.sleep(STATE_DELAY);
+
+        assertFalse(getStage().isMaximized(), "Stage should not be maximized");
+        assertEquals(NEW_WIDTH, getScene().getWidth(), SIZING_DELTA, "Scene width should match the requested width");
     }
 
     private void setMaximized(boolean value) {
