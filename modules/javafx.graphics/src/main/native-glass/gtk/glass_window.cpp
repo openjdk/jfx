@@ -931,7 +931,7 @@ void WindowContext::update_frame_extents() {
 
     LOG(SIZE, log_id, "update_frame_extents: new view size w=%d, h=%d\n", newW, newH);
 
-    auto loc = window_location.get();
+    auto loc = get_requested_location();
 
     bool xSet = loc.x.has_value();
     bool ySet = loc.y.has_value();
@@ -1010,9 +1010,28 @@ void WindowContext::load_cached_extents() {
     }
 }
 
+static GdkAtom get_geometry_request_atom() {
+    static GdkAtom atom = gdk_atom_intern_static_string("_JFX_GEOMETRY_REQUEST");
+    return atom;
+}
+
+// Configure events do not tell if they were sent before or after a move/resize request. Changing a
+// property makes the X server send a PropertyNotify, and as events are delivered in order, the
+// configure events received before it are older than the request.
+void WindowContext::mark_geometry_request() {
+    static const guchar value = 0;
+    pending_geometry_requests++;
+    LOG(SIZE, log_id, "mark_geometry_request: pending=%d\n", pending_geometry_requests);
+    gdk_property_change(gdk_window, get_geometry_request_atom(), gdk_atom_intern_static_string("CARDINAL"),
+            8, GDK_PROP_MODE_REPLACE, &value, 1);
+}
+
 void WindowContext::process_property_notify(GdkEventProperty *event) {
     if (event->atom == get_net_frame_extents_atom()) {
         update_frame_extents();
+    } else if (event->atom == get_geometry_request_atom() && pending_geometry_requests > 0) {
+        pending_geometry_requests--;
+        LOG(SIZE, log_id, "process_property_notify: geometry request seen, pending=%d\n", pending_geometry_requests);
     }
 }
 
@@ -1026,6 +1045,10 @@ void WindowContext::process_state(GdkEventWindowState *event) {
 
     LOG(STATE, log_id, "process_state: changed_mask=0x%x, new_state=0x%x\n",
             event->changed_mask, event->new_window_state);
+
+    if (event->changed_mask & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)) {
+        restore_requested = false;
+    }
 
     if (event->changed_mask & GDK_WINDOW_STATE_ABOVE) {
         notify_on_top(event->new_window_state & GDK_WINDOW_STATE_ABOVE);
@@ -1186,8 +1209,11 @@ void WindowContext::process_configure(GdkEventConfigure *event) {
 
      // See the comment on move_resize about only trusting it when mapped
      if (mapped) {
-        if (is_resizable() && is_floating()) {
-            requested_view_size = {event->width, event->height};
+        if (pending_geometry_requests == 0 && is_floating()) {
+            if (is_resizable()) {
+                requested_view_size = {event->width, event->height};
+            }
+            requested_location = {x, y};
         }
         view_size.set({event->width, event->height});
         window_location.set({x, y});
@@ -1207,17 +1233,32 @@ void WindowContext::process_configure(GdkEventConfigure *event) {
     }
 }
 
+// GTK only sends the hints on the next frame, so also set them on the GdkWindow. Otherwise, a resize
+// requested meanwhile would be limited by the previous hints.
+void WindowContext::set_geometry_hints(GdkGeometry* hints, GdkWindowHints flags) {
+    gtk_window_set_geometry_hints(GTK_WINDOW(gtk_widget), nullptr, hints, flags);
+    gdk_window_set_geometry_hints(gdk_window, hints, flags);
+}
+
 void WindowContext::remove_window_constraints() {
     if (window_type == POPUP) return;
     if (!mapped) return;
 
     LOG(SIZE, log_id, "remove_window_constraints\n");
 
-    gtk_window_set_geometry_hints(GTK_WINDOW(gtk_widget), nullptr, nullptr, static_cast<GdkWindowHints>(0));
+    set_geometry_hints(nullptr, static_cast<GdkWindowHints>(0));
 }
 
-    Size WindowContext::get_requested_view_size() {
-    return requested_view_size.is_valid() ? requested_view_size : view_size.get();
+// Each axis falls back on its own, as only one of them may have been requested
+Size WindowContext::get_requested_view_size() {
+    Size current = view_size.get();
+
+    return {requested_view_size.width > 0 ? requested_view_size.width : current.width,
+            requested_view_size.height > 0 ? requested_view_size.height : current.height};
+}
+
+OptionalAxisPoint WindowContext::get_requested_location() {
+    return requested_location.has_values() ? requested_location : window_location.get();
 }
 
 void WindowContext::update_window_constraints() {
@@ -1274,7 +1315,7 @@ void WindowContext::update_window_constraints() {
         LOG(SIZE, log_id, "update_window_constraints: unresizable: %d,%d\n", w, h);
     }
 
-     gtk_window_set_geometry_hints(GTK_WINDOW(gtk_widget), nullptr, &hints, (GdkWindowHints) flags);
+    set_geometry_hints(&hints, static_cast<GdkWindowHints>(flags));
 }
 
 void WindowContext::set_resizable(bool res) {
@@ -1391,9 +1432,10 @@ void WindowContext::set_bounds(int x, int y, bool xSet, bool ySet, int w, int h,
         newH = ch;
     }
 
-    // Ignore when maximized / fullscreen (not floating)
+    // Ignore when maximized / fullscreen (not floating), unless a restore is pending
+    // (the window manager processes it first, so the bounds apply to the restored window)
     // Report back to java to correct the values
-    if (mapped && !is_floating()) {
+    if (mapped && !is_floating() && !restore_requested) {
         notify_window_resize();
         notify_view_resize();
         notify_window_move();
@@ -1405,6 +1447,7 @@ void WindowContext::set_bounds(int x, int y, bool xSet, bool ySet, int w, int h,
 
 void WindowContext::iconify(bool state) {
     if (state) {
+        restore_requested = false;
         add_wmf(GDK_FUNC_MINIMIZE);
         gtk_window_iconify(GTK_WINDOW(gtk_widget));
     } else {
@@ -1414,9 +1457,11 @@ void WindowContext::iconify(bool state) {
 
 void WindowContext::maximize(bool state) {
     if (state) {
+        restore_requested = false;
         add_wmf(GDK_FUNC_MAXIMIZE);
         gtk_window_maximize(GTK_WINDOW(gtk_widget));
     } else {
+        restore_requested = is_maximized() && !is_fullscreen();
         gtk_window_unmaximize(GTK_WINDOW(gtk_widget));
     }
 }
@@ -1446,6 +1491,7 @@ void WindowContext::set_maximized(bool state) {
 void WindowContext::enter_fullscreen() {
     LOG(STATE, log_id, "enter_fullscreen\n");
     if (mapped) {
+        restore_requested = false;
         gtk_window_fullscreen(GTK_WINDOW(gtk_widget));
     } else {
         initial_state_mask |= GDK_WINDOW_STATE_FULLSCREEN;
@@ -1455,6 +1501,7 @@ void WindowContext::enter_fullscreen() {
 void WindowContext::exit_fullscreen() {
     LOG(STATE, log_id, "exit_fullscreen\n");
     if (mapped) {
+        restore_requested = is_fullscreen() && !is_maximized();
         gtk_window_unfullscreen(GTK_WINDOW(gtk_widget));
     } else {
         initial_state_mask &= ~GDK_WINDOW_STATE_FULLSCREEN;
@@ -1584,8 +1631,11 @@ void WindowContext::update_window_size() {
         return;
     }
 
-    // It may be a TITLED fullscreen window
-    if (frame_type == TITLED && view_position.get().y > 0) {
+    // It may be a TITLED fullscreen window. The view position is only known after the window
+    // is mapped, so before that rely on the requested state.
+    bool has_decoration = mapped ? view_position.get().y > 0 : !is_fullscreen();
+
+    if (frame_type == TITLED && has_decoration) {
         window_size.set({size.width + window_extents.get().width,
                                 size.height + window_extents.get().height});
     } else {
@@ -1608,7 +1658,7 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
     LOG(POSITION, log_id, "move_resize: x=%d, y=%d, xSet=%d, ySet=%d\n", x, y, xSet, ySet);
     LOG(SIZE, log_id, "move_resize: width=%d, height=%d, wSet=%d, hSet=%d\n", width, height, wSet, hSet);
 
-    auto loc = window_location.get();
+    auto loc = get_requested_location();
 
     int newX = 0, newY = 0;
 
@@ -1620,14 +1670,22 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
     }
 
     if (loc_set) {
+        requested_location = {newX, newY};
+
         if (!mapped) {
             LOG(POSITION, log_id, "move_resize: not mapped\n");
             // See the comment on process_configure about the compositor changing the values until mapped.
             window_location.set({newX, newY});
         }
 
-        LOG(POSITION, log_id, "--> move_resize: gtk_window_move: x=%d, y=%d\n", newX, newY);
-        gtk_window_move(GTK_WINDOW(gtk_widget), newX, newY);
+        if (xSet || ySet || !mapped) {
+            LOG(POSITION, log_id, "--> move_resize: gtk_window_move: x=%d, y=%d\n", newX, newY);
+            gtk_window_move(GTK_WINDOW(gtk_widget), newX, newY);
+        }
+    }
+
+    if (mapped) {
+        mark_geometry_request();
     }
 
     Size size = view_size.get();
@@ -1665,15 +1723,18 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
 
     if (!Size {boundsW, boundsH}.is_valid()) {
         LOG(SIZE, log_id, "move_resize: invalid size w=%d, h=%d\n", boundsW, boundsH);
+        // Only one axis was set so far, keep it for when the other one is known
+        requested_view_size = {boundsW, boundsH};
         return;
     }
 
     requested_view_size = {boundsW, boundsH};
 
-    bool not_resizable = mapped && !is_resizable();
+    // The user cannot resize the window when it is not resizable or when it is disabled
+    // (e.g. by a modal window), but programmatic resizing is allowed.
+    bool user_resize_blocked = mapped && (!is_resizable() || !isEnabled());
 
-    // When the window is not resizable, allow programmatic resizing.
-    if (not_resizable) {
+    if (user_resize_blocked) {
         remove_window_constraints();
     }
 
@@ -1694,14 +1755,17 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
     }
 
     if (mapped) {
-        LOG(SIZE, log_id, "--> move_resize: gtk_window_resize: w=%d, h=%d\n", boundsW, boundsH);
-        gtk_window_resize(GTK_WINDOW(gtk_widget), boundsW, boundsH);
+        if (wSet || hSet) {
+            LOG(SIZE, log_id, "--> move_resize: gdk_window_resize: w=%d, h=%d\n", boundsW, boundsH);
+            // gtk_window_resize() would only send the request on the next frame
+            gdk_window_resize(gdk_window, boundsW, boundsH);
+        }
     } else {
         LOG(SIZE, log_id, "--> move_resize: gtk_window_set_default_size: w=%d, h=%d\n", boundsW, boundsH);
         gtk_window_set_default_size(GTK_WINDOW(gtk_widget), boundsW, boundsH);
     }
 
-    if (not_resizable) {
+    if (user_resize_blocked) {
         update_window_constraints();
     }
 }
@@ -1709,7 +1773,7 @@ void WindowContext::move_resize(int x, int y, bool xSet, bool ySet, int width, i
 void WindowContext::ensure_window_geometry() {
     LOG(SIZE, log_id, "ensure_window_geometry\n");
 
-    auto loc = window_location.get();
+    auto loc = get_requested_location();
     auto [w, h] = get_requested_view_size();
 
     bool xSet = loc.x.has_value();
@@ -1873,7 +1937,9 @@ void WindowContextExtended::process_mouse_button(GdkEventButton* event, bool syn
             jwindow, jGtkWindowNonClientHitTest, (jint)event->x, (jint)event->y);
         CHECK_JNI_EXCEPTION(mainEnv)
 
-        if (hitTestResult == com_sun_glass_ui_gtk_GtkWindow_HT_CAPTION) {
+        if (event->button == 1 && hitTestResult == com_sun_glass_ui_gtk_GtkWindow_HT_CAPTION) {
+            // The second press of the double-click must not start a move-drag
+            drag_press = false;
             set_maximized(!is_maximized());
         }
 

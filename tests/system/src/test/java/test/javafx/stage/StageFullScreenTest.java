@@ -25,16 +25,20 @@
 package test.javafx.stage;
 
 import javafx.geometry.Rectangle2D;
+import javafx.scene.layout.Region;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import com.sun.javafx.PlatformUtil;
 import test.util.Util;
 
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static test.util.Util.GEOMETRY_DELAY;
 import static test.util.Util.PARAMETERIZED_TEST_DISPLAY;
 import static test.util.Util.STATE_DELAY;
@@ -45,6 +49,7 @@ class StageFullScreenTest extends StageTestBase {
     private static final int POS_Y = 150;
     private static final int WIDTH = 200;
     private static final int HEIGHT = 250;
+    private static final int NEW_WIDTH = 450;
 
     private static final Consumer<Stage> TEST_SETTINGS = s -> {
         s.setWidth(WIDTH);
@@ -95,6 +100,24 @@ class StageFullScreenTest extends StageTestBase {
         setFullScreen(true);
         setFullScreen(false);
         assertSizePosition();
+    }
+
+    @ParameterizedTest(name = PARAMETERIZED_TEST_DISPLAY)
+    @EnumSource(names = {"DECORATED", "UNDECORATED", "EXTENDED"})
+    void resizeRightAfterExitFullScreen(StageStyle stageStyle) {
+        assumeTrue(PlatformUtil.isLinux());
+        setupStageWithStyle(stageStyle, TEST_SETTINGS);
+        setFullScreen(true);
+
+        Util.runAndWait(() -> {
+            getStage().setFullScreen(false);
+            ((Region) getScene().getRoot()).setPrefSize(NEW_WIDTH, HEIGHT);
+            getStage().sizeToScene();
+        });
+        Util.sleep(STATE_DELAY);
+
+        assertFalse(getStage().isFullScreen(), "Stage should not be full screen");
+        assertEquals(NEW_WIDTH, getScene().getWidth(), SIZING_DELTA, "Scene width should match the requested width");
     }
 
     private void setFullScreen(boolean value) {

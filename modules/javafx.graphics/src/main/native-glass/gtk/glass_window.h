@@ -264,7 +264,6 @@ struct EdgeCursors {
 
 static const guint MOUSE_BUTTONS_MASK = GDK_BUTTON1_MASK | GDK_BUTTON2_MASK | GDK_BUTTON3_MASK;
 
-
 class WindowContext;
 class WindowContextExtended;
 
@@ -320,6 +319,10 @@ class WindowContext: public DeletedMemDebug<0xCC> {
     Size requested_view_size{-1, -1};
     Observable<Size> window_size = Size{-1, -1};
     Observable<OptionalAxisPoint> window_location;
+    OptionalAxisPoint requested_location;
+    // Configure events received while this is not zero are older than the last move/resize request
+    int pending_geometry_requests{0};
+    bool restore_requested{false};
     Observable<Rectangle> window_extents = Rectangle{0, 0, 0, 0};
 
     bool needs_to_update_frame_extents{false};
@@ -467,6 +470,9 @@ private:
     bool get_frame_extents_property(int *, int *, int *, int *);
     void update_window_constraints();
     Size get_requested_view_size();
+    void mark_geometry_request();
+    void set_geometry_hints(GdkGeometry*, GdkWindowHints);
+    OptionalAxisPoint get_requested_location();
     void update_ontop_tree(bool);
     bool on_top_inherited();
     bool effective_on_top();

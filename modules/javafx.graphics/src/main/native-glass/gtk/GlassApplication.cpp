@@ -462,6 +462,7 @@ bool is_window_enabled_for_event(GdkWindow * window, WindowContext *ctx, gint ev
         case GDK_DAMAGE:
         case GDK_WINDOW_STATE:
         case GDK_FOCUS_CHANGE:
+        case GDK_PROPERTY_NOTIFY:
             return TRUE;
             break;
     }//switch
