@@ -67,7 +67,10 @@ import com.sun.javafx.scene.text.TextFlowHelper;
 import com.sun.javafx.scene.text.TextLayout;
 import com.sun.javafx.scene.text.TextLine;
 import com.sun.javafx.util.ImageUtils;
+import com.sun.jfx.incubator.scene.control.richtext.VFlow;
+import jfx.incubator.scene.control.richtext.CodeArea;
 import jfx.incubator.scene.control.richtext.RichTextArea;
+import jfx.incubator.scene.control.richtext.StyleResolver;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.StyleAttribute;
 import jfx.incubator.scene.control.richtext.model.StyleAttributeMap;
@@ -860,5 +863,24 @@ public final class RichUtils {
         } else {
             System.out.println(x);
         }
+    }
+
+    /// Clamps the value within `[0.0 ... 1.0]` range, treating `Double.NaN` as `0.0`.
+    public static double normalizeFraction(double f) {
+        if (Double.isNaN(f) || (f < 0.0)) {
+            return 0.0;
+        } else if (f > 1.0) {
+            return 1.0;
+        }
+        return f;
+    }
+
+    public static Font codeAreaFont(StyleResolver r) {
+        if (r instanceof VFlow f) {
+            if (f.getRichTextArea() instanceof CodeArea c) {
+                return c.getFont();
+            }
+        }
+        return null;
     }
 }
